@@ -235,7 +235,119 @@ function paydayNotice(salary, advance) {
         try {
             localStorage.setItem('ctai_payday_notice', stamp);
         } catch (e) {}
-    }, 6000);
+    }, 4000);
+
+    setTimeout(paydayFireworks, 150);
+}
+
+/**
+ * Короткий фейерверк по центру экрана на выплату.
+ * Рисуется на отдельном canvas, клики не перехватывает, уважает «меньше движения».
+ */
+let paydayFxPlayed = false;
+
+function paydayFireworks() {
+    if (paydayFxPlayed) return;
+    if (!window.requestAnimationFrame) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    paydayFxPlayed = true;
+
+    const old = document.getElementById('payday-fireworks');
+    if (old) old.remove();
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'payday-fireworks';
+    canvas.className = 'payday-fireworks';
+    document.body.appendChild(canvas);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        canvas.remove();
+        return;
+    }
+    ctx.scale(dpr, dpr);
+
+    const palette = ['#86b6e8', '#cfe3f7', '#f0d9a8', '#ffffff'];
+    const particles = [];
+    const bursts = [
+        { cx: w / 2, cy: h * 0.38, delay: 60, count: 44, power: 3.0 },
+        { cx: w / 2 - w * 0.16, cy: h * 0.31, delay: 300, count: 32, power: 2.4 },
+        { cx: w / 2 + w * 0.16, cy: h * 0.31, delay: 500, count: 32, power: 2.4 }
+    ];
+
+    const start = performance.now();
+    let next = 0;
+    let last = start;
+
+    function spawn(b) {
+        for (let i = 0; i < b.count; i++) {
+            const angle = (Math.PI * 2 * i) / b.count + Math.random() * 0.14;
+            const speed = b.power * (0.5 + Math.random() * 0.6);
+            particles.push({
+                x: b.cx,
+                y: b.cy,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1,
+                decay: 0.009 + Math.random() * 0.01,
+                r: 1.1 + Math.random() * 1.4,
+                color: palette[(Math.random() * palette.length) | 0]
+            });
+        }
+    }
+
+    function frame(now) {
+        // шаг нормализуем к 60 кадрам в секунду: на 120 Гц всё движется с той же скоростью
+        const dt = Math.min(3, Math.max(0.2, (now - last) / 16.7));
+        last = now;
+
+        const elapsed = now - start;
+        while (next < bursts.length && elapsed >= bursts[next].delay) {
+            spawn(bursts[next]);
+            next++;
+        }
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.vy += 0.03 * dt;
+            p.vx *= Math.pow(0.986, dt);
+            p.vy *= Math.pow(0.986, dt);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= p.decay * dt;
+
+            if (p.life <= 0) {
+                particles.splice(i, 1);
+                continue;
+            }
+
+            ctx.globalAlpha = Math.min(1, p.life) * 0.85;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * (0.45 + p.life * 0.65), 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+
+        if (particles.length || next < bursts.length) {
+            requestAnimationFrame(frame);
+        } else {
+            canvas.remove();
+        }
+    }
+
+    requestAnimationFrame(frame);
 }
 
 // ==================== ОСНОВНЫЕ ФУНКЦИИ ====================
