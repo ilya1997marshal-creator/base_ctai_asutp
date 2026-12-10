@@ -179,16 +179,34 @@ function daysWord(n) {
     return 'дней';
 }
 
+/** Ближайшая выплата строго впереди: если сегодня день выплаты, вернём следующую. */
+function nextPaydayInfo(dayOfMonth) {
+    const info = getPaydayInfo(dayOfMonth);
+    if (info.days > 0) return info;
+
+    const today = startOfDay(getNowKrasnoyarsk());
+    let year = today.getFullYear();
+    let month = today.getMonth() + 1;
+    if (month > 11) {
+        month = 0;
+        year += 1;
+    }
+    const date = paydayInMonth(year, month, dayOfMonth);
+    return { date: date, days: Math.round((date - today) / 86400000) };
+}
+
 function updateSalaryWidget() {
-    const salary = getPaydayInfo(10);
-    const advance = getPaydayInfo(25);
+    const salaryToday = getPaydayInfo(10);
+    const advanceToday = getPaydayInfo(25);
+
+    // счётчики всегда показывают следующую выплату — «сегодня» говорит большая плашка
+    const salary = nextPaydayInfo(10);
+    const advance = nextPaydayInfo(25);
 
     const chip = function (label, info) {
-        const isToday = info.days === 0;
-        const value = isToday ? 'сегодня' : 'через ' + info.days + ' ' + daysWord(info.days);
-        return '<span class="metric' + (isToday ? ' is-today' : '') + '">' +
+        return '<span class="metric">' +
             '<span class="metric-k">' + label + '</span>' +
-            '<span class="metric-v">' + value + '</span>' +
+            '<span class="metric-v">через ' + info.days + ' ' + daysWord(info.days) + '</span>' +
             '</span>';
     };
 
@@ -197,7 +215,7 @@ function updateSalaryWidget() {
         widget.innerHTML = chip('Зарплата', salary) + chip('Аванс', advance);
     }
 
-    paydayNotice(salary, advance);
+    paydayNotice(salaryToday, advanceToday);
 }
 
 /** Строка о выплате: показывается один раз за запуск приложения. */
@@ -416,22 +434,13 @@ function cancelAccessPassword() {
 }
 
 /**
- * Версия приложения берётся из разметки (её правит сборка), а имя кэша
- * показываем рядом отдельно: по нему видно, какой service worker работает.
+ * Версия приложения указана в разметке и правится при сборке.
+ * Здесь ничего переписывать не нужно: раньше номер подменялся именем кэша,
+ * из-за чего вместо версии кода показывался номер service worker.
  */
-async function updateVersionNumber() {
-    const cacheElement = document.getElementById('cache-version');
-    if (!cacheElement) return;
-    try {
-        if (!('serviceWorker' in navigator)) return;
-        const keys = await caches.keys();
-        const cacheKey = keys.find(k => k.toLowerCase().includes('v'));
-        if (!cacheKey) return;
-        const match = cacheKey.match(/v\d+/i);
-        cacheElement.textContent = ' · кэш ' + (match ? match[0].toLowerCase() : cacheKey);
-    } catch (e) {
-        // без кэша версию кэша просто не показываем
-    }
+function updateVersionNumber() {
+    const el = document.getElementById('app-version');
+    if (el && !el.textContent.trim()) el.textContent = 'V107';
 }
 
 function getMonthName(monthIndex) {

@@ -581,20 +581,6 @@ svg {
     font-variant-numeric: tabular-nums;
 }
 
-.metric.is-today {
-    background: var(--acc-soft);
-    border-color: rgba(134, 182, 232, .45);
-}
-
-.metric.is-today .metric-k {
-    color: var(--text-2);
-}
-
-.metric.is-today .metric-v {
-    color: var(--text);
-    font-weight: 600;
-}
-
 .payday-banner {
     display: flex;
     align-items: center;
