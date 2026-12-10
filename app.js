@@ -131,49 +131,111 @@ function updateProgressBars() {
 }
 
 // ==================== ВИДЖЕТ ДНЕЙ ДО ЗАРПЛАТЫ ====================
-function getNearestPayday(dayOfMonth) {
-    const now = getNowKrasnoyarsk();
-    let year = now.getFullYear();
-    let month = now.getMonth();
+function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
 
-    let date = new Date(year, month, dayOfMonth);
-    if (date <= now) {
-        month++;
-        if (month > 11) {
-            month = 0;
-            year++;
-        }
-        date = new Date(year, month, dayOfMonth);
-    }
-
-    const dayOfWeek = date.getDay();
-    if (dayOfWeek === 6) {
-        date.setDate(date.getDate() - 1);
-    } else if (dayOfWeek === 0) {
-        date.setDate(date.getDate() - 2);
-    }
-
+// дата выплаты в конкретном месяце, с переносом с выходных на пятницу
+function paydayInMonth(year, month, dayOfMonth) {
+    const date = new Date(year, month, dayOfMonth);
+    const dow = date.getDay();
+    if (dow === 6) date.setDate(date.getDate() - 1);
+    else if (dow === 0) date.setDate(date.getDate() - 2);
     return date;
 }
 
-function updateSalaryWidget() {
-    const salaryDate = getNearestPayday(10);
-    const advanceDate = getNearestPayday(25);
+/**
+ * Ближайшая выплата: сегодняшняя, если она ещё впереди или наступила сегодня,
+ * иначе — в следующем месяце. Сравнение идёт по календарным дням, а не по времени,
+ * поэтому в сам день выплаты возвращается 0, а не следующий месяц.
+ */
+function getPaydayInfo(dayOfMonth) {
     const now = getNowKrasnoyarsk();
+    const today = startOfDay(now);
+    let year = today.getFullYear();
+    let month = today.getMonth();
 
-    const daysToSalary = Math.ceil((salaryDate - now) / (1000 * 60 * 60 * 24));
-    const daysToAdvance = Math.ceil((advanceDate - now) / (1000 * 60 * 60 * 24));
+    let date = paydayInMonth(year, month, dayOfMonth);
+    let days = Math.round((date - today) / 86400000);
 
-    const salaryStr = daysToSalary === 0 ? 'Сегодня' : `через ${daysToSalary} дн.`;
-    const advanceStr = daysToAdvance === 0 ? 'Сегодня' : `через ${daysToAdvance} дн.`;
+    if (days < 0) {
+        month += 1;
+        if (month > 11) {
+            month = 0;
+            year += 1;
+        }
+        date = paydayInMonth(year, month, dayOfMonth);
+        days = Math.round((date - today) / 86400000);
+    }
+
+    return { date: date, days: days };
+}
+
+function daysWord(n) {
+    const n10 = n % 10;
+    const n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return 'день';
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return 'дня';
+    return 'дней';
+}
+
+function updateSalaryWidget() {
+    const salary = getPaydayInfo(10);
+    const advance = getPaydayInfo(25);
+
+    const chip = function (label, info) {
+        const isToday = info.days === 0;
+        const value = isToday ? 'сегодня' : 'через ' + info.days + ' ' + daysWord(info.days);
+        return '<span class="metric' + (isToday ? ' is-today' : '') + '">' +
+            '<span class="metric-k">' + label + '</span>' +
+            '<span class="metric-v">' + value + '</span>' +
+            '</span>';
+    };
 
     const widget = document.getElementById('salary-widget');
     if (widget) {
-        widget.innerHTML = `
-            <span class="metric"><span class="metric-k">Зарплата</span><span class="metric-v">${salaryStr}</span></span>
-            <span class="metric"><span class="metric-k">Аванс</span><span class="metric-v">${advanceStr}</span></span>
-        `;
+        widget.innerHTML = chip('Зарплата', salary) + chip('Аванс', advance);
     }
+
+    paydayNotice(salary, advance);
+}
+
+/** Один раз в день показывает плашку, если сегодня выплата. */
+function paydayNotice(salary, advance) {
+    const kind = salary.days === 0 ? 'зарплата' : (advance.days === 0 ? 'аванс' : '');
+    if (!kind) return;
+
+    const now = getNowKrasnoyarsk();
+    const stamp = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + '-' + kind;
+
+    try {
+        if (localStorage.getItem('ctai_payday_notice') === stamp) return;
+    } catch (e) {
+        // приватный режим — просто покажем
+    }
+
+    let el = document.getElementById('payday-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'payday-toast';
+        el.className = 'payday-toast';
+        document.body.appendChild(el);
+    }
+    el.innerHTML = '<span class="payday-dot"></span><span>Сегодня ' + kind + '</span>';
+
+    // перезапуск перехода без зависимости от requestAnimationFrame
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+
+    setTimeout(function () {
+        el.classList.remove('show');
+        // отметку ставим только когда плашка реально показалась:
+        // если страница перезагрузилась раньше, при следующем открытии покажем снова
+        try {
+            localStorage.setItem('ctai_payday_notice', stamp);
+        } catch (e) {}
+    }, 6000);
 }
 
 // ==================== ОСНОВНЫЕ ФУНКЦИИ ====================

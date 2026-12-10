@@ -581,6 +581,56 @@ svg {
     font-variant-numeric: tabular-nums;
 }
 
+.metric.is-today {
+    background: var(--acc-soft);
+    border-color: rgba(134, 182, 232, .45);
+}
+
+.metric.is-today .metric-k {
+    color: var(--text-2);
+}
+
+.metric.is-today .metric-v {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.payday-toast {
+    position: fixed;
+    left: 50%;
+    top: max(64px, calc(env(safe-area-inset-top) + 54px));
+    z-index: 1500;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 18px;
+    border-radius: var(--r-pill);
+    background: var(--acc-soft);
+    border: 1px solid rgba(134, 182, 232, .45);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    transform: translate(-50%, -10px);
+    pointer-events: none;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: opacity .28s ease, transform .28s ease;
+}
+
+.payday-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.payday-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--acc);
+    box-shadow: 0 0 10px rgba(134, 182, 232, .6);
+}
+
 /* статус смены: одна компактная строка */
 .duty {
     display: flex;
