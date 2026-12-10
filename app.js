@@ -197,12 +197,20 @@ function updateSalaryWidget() {
         widget.innerHTML = chip('Зарплата', salary) + chip('Аванс', advance);
     }
 
+    const dbg = document.getElementById('payday-debug');
+    if (dbg) {
+        const n = getNowKrasnoyarsk();
+        const pad = function (v) { return (v < 10 ? '0' : '') + v; };
+        dbg.textContent = 'Расчёт: ' + pad(n.getDate()) + '.' + pad(n.getMonth() + 1) + '.' + n.getFullYear() +
+            ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()) +
+            ' · ЗП ' + salary.days + ' дн., аванс ' + advance.days + ' дн.';
+    }
+
     paydayNotice(salary, advance);
 }
 
-/** Плашка о выплате: показывается один раз за запуск приложения. */
+/** Строка о выплате: показывается один раз за запуск приложения. */
 let paydayNoticeShown = false;
-let paydayToastTimer = 0;
 
 function paydayNotice(salary, advance) {
     if (paydayNoticeShown) return;
@@ -211,30 +219,17 @@ function paydayNotice(salary, advance) {
     if (!kind) return;
     paydayNoticeShown = true;
 
-    showPaydayToast(kind);
+    showPaydayBanner(kind);
 }
 
-function showPaydayToast(kind) {
-    let el = document.getElementById('payday-toast');
-    if (!el) {
-        el = document.createElement('div');
-        el.id = 'payday-toast';
-        el.className = 'payday-toast';
-        document.body.appendChild(el);
-    }
-    el.innerHTML = '<span class="payday-dot"></span><span>Сегодня ' + kind + '</span>';
+function showPaydayBanner(kind) {
+    const el = document.getElementById('payday-banner');
+    if (!el) return;
 
-    // перезапуск перехода без зависимости от requestAnimationFrame
-    el.classList.remove('show');
-    void el.offsetWidth;
-    el.classList.add('show');
+    el.innerHTML = '<span class="payday-dot"></span><span class="payday-text">Сегодня ' + kind + '</span>';
+    el.classList.remove('hidden');
 
-    clearTimeout(paydayToastTimer);
-    paydayToastTimer = setTimeout(function () {
-        el.classList.remove('show');
-    }, 4000);
-
-    setTimeout(paydayFireworks, 150);
+    setTimeout(paydayFireworks, 200);
 }
 
 /**
