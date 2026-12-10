@@ -199,9 +199,8 @@ function updateSalaryWidget() {
     const salaryToday = getPaydayInfo(10);
     const advanceToday = getPaydayInfo(25);
 
-    // счётчики всегда показывают следующую выплату — «сегодня» говорит большая плашка
-    const salary = nextPaydayInfo(10);
-    const advance = nextPaydayInfo(25);
+    const salaryNext = nextPaydayInfo(10);
+    const advanceNext = nextPaydayInfo(25);
 
     const chip = function (label, info) {
         return '<span class="metric">' +
@@ -210,51 +209,25 @@ function updateSalaryWidget() {
             '</span>';
     };
 
+    // в день выплаты вместо маленького чипа — крупная плашка, второй чип остаётся
+    const paydayPill = function (kind) {
+        return '<span class="metric metric-payday">' +
+            '<span class="payday-dot"></span>' +
+            '<span class="metric-v">Сегодня ' + kind + '</span>' +
+            '</span>';
+    };
+
     const widget = document.getElementById('salary-widget');
     if (widget) {
-        widget.innerHTML = chip('Зарплата', salary) + chip('Аванс', advance);
+        widget.innerHTML =
+            (salaryToday.days === 0 ? paydayPill('зарплата') : chip('Зарплата', salaryNext)) +
+            (advanceToday.days === 0 ? paydayPill('аванс') : chip('Аванс', advanceNext));
     }
 
-    paydayNotice(salaryToday, advanceToday);
-}
-
-/** Строка о выплате: показывается один раз за запуск приложения. */
-let paydayNoticeShown = false;
-
-function paydayNotice(salary, advance) {
-    if (paydayNoticeShown) return;
-
-    const kind = salary.days === 0 ? 'зарплата' : (advance.days === 0 ? 'аванс' : '');
-    if (!kind) return;
-    paydayNoticeShown = true;
-
-    showPaydayBanner(kind);
-}
-
-function showPaydayBanner(kind) {
-    const el = ensurePaydayBanner();
-    if (!el) return;
-
-    el.innerHTML = '<span class="payday-dot"></span><span class="payday-text">Сегодня ' + kind + '</span>';
-    el.classList.remove('hidden');
-
-    // задержка, чтобы обновление страницы не оборвало залпы на середине
-    setTimeout(paydayFireworks, 1200);
-}
-
-/** Строка-плашка могла не попасть в разметку из старого кэша — создаём на месте. */
-function ensurePaydayBanner() {
-    let el = document.getElementById('payday-banner');
-    if (el) return el;
-
-    const widget = document.getElementById('salary-widget');
-    if (!widget || !widget.parentNode) return null;
-
-    el = document.createElement('div');
-    el.id = 'payday-banner';
-    el.className = 'payday-banner hidden';
-    widget.parentNode.insertBefore(el, widget.nextSibling);
-    return el;
+    if (salaryToday.days === 0 || advanceToday.days === 0) {
+        // задержка, чтобы обновление страницы не оборвало залпы на середине
+        setTimeout(paydayFireworks, 1200);
+    }
 }
 
 /**

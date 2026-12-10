@@ -554,6 +554,7 @@ svg {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-items: center;
     gap: 8px;
     margin-top: 14px;
 }
@@ -581,39 +582,29 @@ svg {
     font-variant-numeric: tabular-nums;
 }
 
-.payday-banner {
-    display: flex;
+.metric-payday {
     align-items: center;
-    justify-content: center;
-    gap: 9px;
-    margin-top: 12px;
-    padding: 10px 16px;
-    border-radius: var(--r-pill);
+    gap: 8px;
+    padding: 9px 14px;
     background: var(--acc-soft);
-    border: 1px solid rgba(134, 182, 232, .45);
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 500;
-    animation: paydayIn .45s cubic-bezier(.22, .8, .28, 1) both;
+    border-color: rgba(134, 182, 232, .45);
+    animation: paydayIn .4s cubic-bezier(.22, .8, .28, 1) both;
 }
 
-.payday-banner.hidden {
-    display: none;
+.metric-payday .metric-v {
+    font-size: 13px;
+    font-weight: 600;
 }
 
 @keyframes paydayIn {
     from {
         opacity: 0;
-        transform: translateY(-6px);
+        transform: translateY(-4px);
     }
     to {
         opacity: 1;
         transform: none;
     }
-}
-
-.payday-text {
-    letter-spacing: -.005em;
 }
 
 .payday-dot {
