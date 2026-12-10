@@ -197,15 +197,6 @@ function updateSalaryWidget() {
         widget.innerHTML = chip('Зарплата', salary) + chip('Аванс', advance);
     }
 
-    const dbg = document.getElementById('payday-debug');
-    if (dbg) {
-        const n = getNowKrasnoyarsk();
-        const pad = function (v) { return (v < 10 ? '0' : '') + v; };
-        dbg.textContent = 'Расчёт: ' + pad(n.getDate()) + '.' + pad(n.getMonth() + 1) + '.' + n.getFullYear() +
-            ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()) +
-            ' · ЗП ' + salary.days + ' дн., аванс ' + advance.days + ' дн.';
-    }
-
     paydayNotice(salary, advance);
 }
 
@@ -223,13 +214,29 @@ function paydayNotice(salary, advance) {
 }
 
 function showPaydayBanner(kind) {
-    const el = document.getElementById('payday-banner');
+    const el = ensurePaydayBanner();
     if (!el) return;
 
     el.innerHTML = '<span class="payday-dot"></span><span class="payday-text">Сегодня ' + kind + '</span>';
     el.classList.remove('hidden');
 
-    setTimeout(paydayFireworks, 200);
+    // задержка, чтобы обновление страницы не оборвало залпы на середине
+    setTimeout(paydayFireworks, 1200);
+}
+
+/** Строка-плашка могла не попасть в разметку из старого кэша — создаём на месте. */
+function ensurePaydayBanner() {
+    let el = document.getElementById('payday-banner');
+    if (el) return el;
+
+    const widget = document.getElementById('salary-widget');
+    if (!widget || !widget.parentNode) return null;
+
+    el = document.createElement('div');
+    el.id = 'payday-banner';
+    el.className = 'payday-banner hidden';
+    widget.parentNode.insertBefore(el, widget.nextSibling);
+    return el;
 }
 
 /**
@@ -408,22 +415,22 @@ function cancelAccessPassword() {
     switchTab(0);
 }
 
+/**
+ * Версия приложения берётся из разметки (её правит сборка), а имя кэша
+ * показываем рядом отдельно: по нему видно, какой service worker работает.
+ */
 async function updateVersionNumber() {
-    const verElement = document.getElementById('app-version');
-    if (!verElement) return;
+    const cacheElement = document.getElementById('cache-version');
+    if (!cacheElement) return;
     try {
-        if ('serviceWorker' in navigator) {
-            const keys = await caches.keys();
-            const cacheKey = keys.find(k => k.toLowerCase().includes('v'));
-            if (cacheKey) {
-                const match = cacheKey.match(/v\d+/i);
-                verElement.textContent = match ? match[0].toUpperCase() : cacheKey.toUpperCase();
-            } else {
-                verElement.textContent = "V86"; 
-            }
-        }
+        if (!('serviceWorker' in navigator)) return;
+        const keys = await caches.keys();
+        const cacheKey = keys.find(k => k.toLowerCase().includes('v'));
+        if (!cacheKey) return;
+        const match = cacheKey.match(/v\d+/i);
+        cacheElement.textContent = ' · кэш ' + (match ? match[0].toLowerCase() : cacheKey);
     } catch (e) {
-        verElement.textContent = "V86";
+        // без кэша версию кэша просто не показываем
     }
 }
 
