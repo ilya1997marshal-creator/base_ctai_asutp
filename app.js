@@ -200,20 +200,21 @@ function updateSalaryWidget() {
     paydayNotice(salary, advance);
 }
 
-/** Один раз в день показывает плашку, если сегодня выплата. */
+/** Плашка о выплате: показывается один раз за запуск приложения. */
+let paydayNoticeShown = false;
+let paydayToastTimer = 0;
+
 function paydayNotice(salary, advance) {
+    if (paydayNoticeShown) return;
+
     const kind = salary.days === 0 ? 'зарплата' : (advance.days === 0 ? 'аванс' : '');
     if (!kind) return;
+    paydayNoticeShown = true;
 
-    const now = getNowKrasnoyarsk();
-    const stamp = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + '-' + kind;
+    showPaydayToast(kind);
+}
 
-    try {
-        if (localStorage.getItem('ctai_payday_notice') === stamp) return;
-    } catch (e) {
-        // приватный режим — просто покажем
-    }
-
+function showPaydayToast(kind) {
     let el = document.getElementById('payday-toast');
     if (!el) {
         el = document.createElement('div');
@@ -228,13 +229,9 @@ function paydayNotice(salary, advance) {
     void el.offsetWidth;
     el.classList.add('show');
 
-    setTimeout(function () {
+    clearTimeout(paydayToastTimer);
+    paydayToastTimer = setTimeout(function () {
         el.classList.remove('show');
-        // отметку ставим только когда плашка реально показалась:
-        // если страница перезагрузилась раньше, при следующем открытии покажем снова
-        try {
-            localStorage.setItem('ctai_payday_notice', stamp);
-        } catch (e) {}
     }, 4000);
 
     setTimeout(paydayFireworks, 150);
