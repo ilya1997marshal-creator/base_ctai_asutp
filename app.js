@@ -1343,15 +1343,23 @@ function s7Update() {
     const s7bin = type + '#2#' + binPadded.replace(/(.{4})(?=.)/g, '$1 ');
     const s7dec = type + '#' + value;
 
+    const scaleEl = document.getElementById('s7-scale');
+    const divisor = Math.max(1e-9, parseFloat(scaleEl && scaleEl.value) || 1);
     const byteHex = s7Pad(hex, width).match(/.{2}/g).join(' ');
+
     const line = (k, v, extra) =>
         '<div class="s7-line' + (extra ? ' ' + extra : '') + '"><span class="s7-k">' + k + '</span><span class="s7-v">' + v + '</span></div>';
 
-    // REAL показываем отдельно: главное — само число и его байты
+    // делитель — это масштаб канала: 672 при ÷100 и есть 6,72 °C
+    const scaledText = convFormat((res.real !== undefined ? res.real : value) / divisor);
+    const scaleLine = divisor !== 1
+        ? line('С делителем ÷' + convFormat(divisor), scaledText, 'big')
+        : '';
+
     if (res.real !== undefined) {
-        s7Last = { dec: String(res.real), hex: byteHex.replace(/ /g, '') };
-        out.innerHTML =
-            line('REAL (float32)', String(res.real), 'big') +
+        s7Last = { dec: divisor !== 1 ? scaledText : String(res.real), hex: byteHex.replace(/ /g, '') };
+        out.innerHTML = scaleLine +
+            line('REAL (float32)', String(res.real), divisor !== 1 ? '' : 'big') +
             line('Hex в PLC', byteHex.replace(/ /g, '')) +
             line('Байты (старший · младший)', byteHex) +
             line('S7, hex', s7hex) +
@@ -1360,10 +1368,10 @@ function s7Update() {
         return;
     }
 
-    s7Last = { dec: String(value), hex: s7hex };
+    s7Last = { dec: divisor !== 1 ? scaledText : String(value), hex: s7hex };
 
-    out.innerHTML =
-        line('Десятичное (без знака)', String(value), 'big') +
+    out.innerHTML = scaleLine +
+        line(divisor !== 1 ? 'Код в PLC' : 'Десятичное (без знака)', String(value), divisor !== 1 ? '' : 'big') +
         line('Знаковое, ' + width + ' бит', String(signed)) +
         line('S7, hex', s7hex) +
         line('Байты (старший · младший)', byteHex) +
@@ -1371,7 +1379,6 @@ function s7Update() {
         line('S7, двоичное', s7bin) +
         line('Восьмеричное', '8#' + oct);
 
-    s7RenderBits(value, width);
 
 }
 
