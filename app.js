@@ -1365,6 +1365,7 @@ function s7Update() {
             line('S7, hex', s7hex) +
             line('S7, двоичное', s7bin);
         s7RenderBits(value, 32);
+        renderS7Scales(res.real);
         return;
     }
 
@@ -1379,8 +1380,35 @@ function s7Update() {
         line('S7, двоичное', s7bin) +
         line('Восьмеричное', '8#' + oct);
 
+    s7RenderBits(value, width);
+    renderS7Scales(value);
+
 
 }
+
+/** Частые масштабы канала: видно все варианты сразу, выбор запоминается. */
+function renderS7Scales(raw) {
+    const el = document.getElementById('s7-scales');
+    if (!el) return;
+    const scaleEl = document.getElementById('s7-scale');
+    const current = Math.max(1e-9, parseFloat(scaleEl && scaleEl.value) || 1);
+    const variants = [1, 10, 100, 1000];
+    el.innerHTML = '';
+    variants.forEach(function (d) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 's7-scale-btn' + (current === d ? ' on' : '');
+        b.innerHTML = '<span class="s7-scale-label">' + (d === 1 ? 'как есть' : '÷' + d) + '</span>' +
+            '<span class="s7-scale-val">' + convFormat(raw / d) + '</span>';
+        b.onclick = function () {
+            if (scaleEl) scaleEl.value = d;
+            try { localStorage.setItem('ctai_s7_scale', String(d)); } catch (e) {}
+            s7Update();
+        };
+        el.appendChild(b);
+    });
+}
+
 
 function s7Copy(kind) {
     if (!s7Last) {

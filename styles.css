@@ -2497,3 +2497,39 @@ select.input {
         padding: 24px;
     }
 }
+
+/* ---------- калькулятор S7: быстрые масштабы ---------- */
+.s7-scales {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.s7-scale-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.s7-scale-btn.on {
+    background: var(--acc-soft);
+    border-color: rgba(134, 182, 232, .45);
+}
+
+.s7-scale-label {
+    font-size: 10.5px;
+    color: var(--muted);
+}
+
+.s7-scale-val {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text);
+    white-space: nowrap;
+}
