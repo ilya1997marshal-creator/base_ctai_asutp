@@ -945,8 +945,7 @@ const unitConversion = {
     level: {
         'м': 1,
         'см': 0.01,
-        'мм': 0.001,
-        '%': 0.01
+        'мм': 0.001
     },
     flow: {
         'м³/ч': 1,
@@ -1092,6 +1091,86 @@ function sigCopy(what) {
     } else {
         showCopyToast('Буфер обмена недоступен');
     }
+}
+
+/** Заполняет списки единиц для выбранного типа величины. */
+function updateConverterUnits() {
+    const typeEl = document.getElementById('conv-unit-type');
+    const fromSelect = document.getElementById('conv-from-unit');
+    const toSelect = document.getElementById('conv-to-unit');
+    if (!typeEl || !fromSelect || !toSelect) return;
+
+    const conv = unitConversion[typeEl.value];
+    if (!conv) return;
+
+    const units = Object.keys(conv);
+    const prevFrom = fromSelect.value;
+    const prevTo = toSelect.value;
+
+    fromSelect.innerHTML = '';
+    toSelect.innerHTML = '';
+
+    units.forEach(function (unit) {
+        const o1 = document.createElement('option');
+        o1.value = unit;
+        o1.textContent = unit;
+        fromSelect.appendChild(o1);
+
+        const o2 = document.createElement('option');
+        o2.value = unit;
+        o2.textContent = unit;
+        toSelect.appendChild(o2);
+    });
+
+    if (units.indexOf(prevFrom) >= 0) fromSelect.value = prevFrom;
+    if (units.indexOf(prevTo) >= 0 && prevTo !== fromSelect.value) {
+        toSelect.value = prevTo;
+    } else if (units.length > 1) {
+        toSelect.selectedIndex = 1;
+    }
+}
+
+/** Пересчёт значения из одной единицы в другую. */
+function convertUnits() {
+    const typeEl = document.getElementById('conv-unit-type');
+    const valueEl = document.getElementById('conv-value');
+    const resultEl = document.getElementById('conv-result');
+    if (!typeEl || !valueEl || !resultEl) return;
+
+    const fromSelect = document.getElementById('conv-from-unit');
+    const toSelect = document.getElementById('conv-to-unit');
+    const fromUnit = fromSelect ? fromSelect.value : '';
+    const toUnit = toSelect ? toSelect.value : '';
+
+    const value = parseFloat(valueEl.value);
+    if (!fromUnit || !toUnit || !isFinite(value)) {
+        resultEl.value = '';
+        return;
+    }
+
+    const conv = unitConversion[typeEl.value];
+    if (!conv || !conv[fromUnit] || !conv[toUnit]) {
+        resultEl.value = '';
+        return;
+    }
+
+    let result;
+    if (typeEl.value === 'temperature') {
+        result = conv[toUnit].fromBase(conv[fromUnit].toBase(value));
+    } else {
+        result = (value * conv[fromUnit]) / conv[toUnit];
+    }
+
+    resultEl.value = convFormat(result);
+}
+
+/** Короткая запись результата: без хвостовых нулей, но и без потери точности. */
+function convFormat(n) {
+    if (!isFinite(n)) return '';
+    if (n === 0) return '0';
+    const abs = Math.abs(n);
+    if (abs >= 1e9 || abs < 1e-6) return n.toExponential(4);
+    return String(parseFloat(n.toPrecision(10)));
 }
 
 function copyConvResult() {
