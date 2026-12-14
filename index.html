@@ -415,6 +415,10 @@
                             <select id="conv-to-unit" class="input" onchange="convertUnits()"></select>
                         </div>
                     </div>
+                    <div class="field hidden" id="conv-density-wrap">
+                        <label class="field-label" for="conv-density">Плотность среды, кг/м³</label>
+                        <input type="number" id="conv-density" value="1000" step="any" class="input input-mono" oninput="convertUnits()">
+                    </div>
                     <button onclick="copyConvResult()" class="btn">Копировать</button>
                 </div>
             </div>
@@ -535,7 +539,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V115</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V116</span></div>
     </section>
 </main>
 

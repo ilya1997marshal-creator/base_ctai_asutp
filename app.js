@@ -950,7 +950,8 @@ const unitConversion = {
     flow: {
         'м³/ч': 1,
         'л/мин': 0.06,
-        'л/с': 3.6
+        'л/с': 3.6,
+        'т/ч': null
     }
 };
 
@@ -1142,6 +1143,13 @@ function convertUnits() {
     const fromUnit = fromSelect ? fromSelect.value : '';
     const toUnit = toSelect ? toSelect.value : '';
 
+    // плотность нужна только при пересчёте массы и объёма
+    const densityWrap = document.getElementById('conv-density-wrap');
+    if (densityWrap) {
+        const massUsed = (fromUnit === 'т/ч' || toUnit === 'т/ч');
+        densityWrap.classList.toggle('hidden', !massUsed);
+    }
+
     const value = parseFloat(valueEl.value);
     if (!fromUnit || !toUnit || !isFinite(value)) {
         resultEl.value = '';
@@ -1149,7 +1157,7 @@ function convertUnits() {
     }
 
     const conv = unitConversion[typeEl.value];
-    if (!conv || !conv[fromUnit] || !conv[toUnit]) {
+    if (!conv || !(fromUnit in conv) || !(toUnit in conv)) {
         resultEl.value = '';
         return;
     }
@@ -1157,6 +1165,13 @@ function convertUnits() {
     let result;
     if (typeEl.value === 'temperature') {
         result = conv[toUnit].fromBase(conv[fromUnit].toBase(value));
+    } else if (typeEl.value === 'flow') {
+        // база — м³/ч; тонны переводим через плотность (кг/м³ -> т/м³)
+        const densityEl = document.getElementById('conv-density');
+        const rho = Math.max(1e-6, (parseFloat(densityEl && densityEl.value) || 1000) / 1000);
+        const toBase = function (v, unit) { return unit === 'т/ч' ? v / rho : v * conv[unit]; };
+        const fromBase = function (v, unit) { return unit === 'т/ч' ? v * rho : v / conv[unit]; };
+        result = fromBase(toBase(value, fromUnit), toUnit);
     } else {
         result = (value * conv[fromUnit]) / conv[toUnit];
     }
@@ -1202,6 +1217,15 @@ function s7ValidDigits(digits, radix) {
 function s7Parse(raw) {
     const s = String(raw || '').trim().replace(/[\s_]/g, '');
     if (!s) return null;
+
+    // REAL: число с точкой или запятой — как float32 в PLC (старший байт первым)
+    if (/^-?\d+[.,]\d+$/.test(s)) {
+        const v = parseFloat(s.replace(',', '.'));
+        const buf = new DataView(new ArrayBuffer(4));
+        buf.setFloat32(0, v, false);
+        return { value: buf.getUint32(0, false), width: 32, real: v };
+    }
+
 
     // B#16#FF / W#16#00E1 / DW#16#00E1_0000
     let m = s.match(/^(B|W|DW)#(\d+)#([0-9A-Fa-f]+)$/i);
@@ -1255,7 +1279,8 @@ function s7Parse(raw) {
 
     // голый шестнадцатеричный вид, если есть буквы a-f
     if (/^[0-9a-f]{1,8}$/i.test(s) && /[a-f]/i.test(s)) {
-        const width = s.length <= 2 ? 8 : (s.length <= 4 ? 16 : 32);
+        const sig = s.replace(/^0+(?=.)/, '');
+        const width = sig.length <= 2 ? 8 : (sig.length <= 4 ? 16 : 32);
         return { value: parseInt(s, 16), width: width };
     }
 
@@ -1318,20 +1343,36 @@ function s7Update() {
     const s7bin = type + '#2#' + binPadded.replace(/(.{4})(?=.)/g, '$1 ');
     const s7dec = type + '#' + value;
 
-    s7Last = { dec: String(value), hex: s7hex };
-
+    const byteHex = s7Pad(hex, width).match(/.{2}/g).join(' ');
     const line = (k, v, extra) =>
         '<div class="s7-line' + (extra ? ' ' + extra : '') + '"><span class="s7-k">' + k + '</span><span class="s7-v">' + v + '</span></div>';
 
+    // REAL показываем отдельно: главное — само число и его байты
+    if (res.real !== undefined) {
+        s7Last = { dec: String(res.real), hex: byteHex.replace(/ /g, '') };
+        out.innerHTML =
+            line('REAL (float32)', String(res.real), 'big') +
+            line('Hex в PLC', byteHex.replace(/ /g, '')) +
+            line('Байты (старший · младший)', byteHex) +
+            line('S7, hex', s7hex) +
+            line('S7, двоичное', s7bin);
+        s7RenderBits(value, 32);
+        return;
+    }
+
+    s7Last = { dec: String(value), hex: s7hex };
+
     out.innerHTML =
-        line('Десятичное', String(value), 'big') +
-        line('Знаковое ' + width + ' бит', String(signed)) +
+        line('Десятичное (без знака)', String(value), 'big') +
+        line('Знаковое, ' + width + ' бит', String(signed)) +
         line('S7, hex', s7hex) +
-        line('S7, двоичное', s7bin) +
+        line('Байты (старший · младший)', byteHex) +
         line('S7, десятичное', s7dec) +
+        line('S7, двоичное', s7bin) +
         line('Восьмеричное', '8#' + oct);
 
     s7RenderBits(value, width);
+
 }
 
 function s7Copy(kind) {
