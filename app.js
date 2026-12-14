@@ -2116,9 +2116,25 @@ function closeTroubles() {
 }
 
 // ==================== SERVICE WORKER ====================
+/** Жёсткий сброс: удаляет кэши и регистрацию service worker, затем перезагружает. */
+function resetAppCache() {
+    const reload = function () { location.reload(); };
+    if (!('serviceWorker' in navigator) || !window.caches) { reload(); return; }
+    caches.keys()
+        .then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); })
+        .then(function () { return navigator.serviceWorker.getRegistrations(); })
+        .then(function (regs) { return Promise.all(regs.map(function (r) { return r.unregister(); })); })
+        .then(reload)
+        .catch(reload);
+}
+
+
 function manualCheckForUpdates() {
     if (!('serviceWorker' in navigator)) return;
     
+    // тянем сам sw.js мимо кэша, чтобы браузер увидел новую версию
+    fetch('./sw.js', { cache: 'no-store' }).catch(function () {});
+
     navigator.serviceWorker.getRegistration().then(reg => {
         if (!reg) return;
         
@@ -2168,7 +2184,10 @@ if ('serviceWorker' in navigator) {
     });
 
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').then(reg => {
+        const appVerText = (document.getElementById('app-version') || {}).textContent || '0';
+        // версия в адресе скрипта заставляет браузер скачать новый service worker,
+        // а не брать старый из HTTP-кэша (это и держало старую версию на iPhone)
+        navigator.serviceWorker.register('./sw.js?v=' + encodeURIComponent(appVerText.trim())).then(reg => {
             setInterval(() => reg.update(), 600000);
             
             if (reg.waiting) {

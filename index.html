@@ -436,10 +436,7 @@
                         <input type="text" id="s7-input" class="input input-mono" placeholder="W#16#00E1"
                                autocomplete="off" autocapitalize="off" spellcheck="false" oninput="s7Update()">
                     </div>
-                    <div class="field">
-                        <label class="field-label" for="s7-scale">Делитель (масштаб канала)</label>
-                        <input type="number" id="s7-scale" value="1" step="any" min="0" class="input input-mono" oninput="s7Update()">
-                    </div>
+                    <input type="hidden" id="s7-scale" value="1">
 
                     <div id="s7-out"></div>
 
@@ -533,6 +530,12 @@
                 <span class="row-main"><span class="row-title">Проверить обновления</span><span class="row-meta">Загрузить новую версию</span></span>
                 <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
             </button>
+
+            <button onclick="resetAppCache()" class="row" id="reset-app-cache">
+                <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span>
+                <span class="row-main"><span class="row-title">Сбросить кэш и обновить</span><span class="row-meta">Если версия не обновляется</span></span>
+                <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
+            </button>
             <button id="install-guide-btn" class="row">
                 <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
                 <span class="row-main"><span class="row-title">На экран телефона</span><span class="row-meta">Установить как приложение</span></span>
@@ -545,7 +548,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V118</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V119</span></div>
     </section>
 </main>
 
