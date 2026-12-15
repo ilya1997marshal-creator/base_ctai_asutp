@@ -654,10 +654,20 @@ function attachScheduleEvents() {
     });
 }
 
+/** Январь–март относятся к следующему году: сезон 2026/2027. */
+function scheduleYearFor(monthName) {
+    const idx = ["Январь","Февраль","Март"].indexOf(monthName);
+    if (idx >= 0) return 2027;
+    const now = getNowKrasnoyarsk();
+    return now.getFullYear();
+}
+
+
 function renderSchedule(monthName) {
     const display = document.getElementById('current-month-display');
     const viewport = document.getElementById('schedule-viewport');
-    if(display) display.textContent = monthName + " 2026";
+    const schedYear = scheduleYearFor(monthName);
+    if(display) display.textContent = monthName + " " + schedYear;
     if(!viewport) return;
 
     localStorage.setItem('lastSelectedMonth', monthName);
@@ -672,7 +682,7 @@ function renderSchedule(monthName) {
     const currentMonthName = getMonthName(today.getMonth());
     const isCurrent = (monthName === currentMonthName);
     const curDay = today.getDate();
-    const year = 2026;
+    const year = schedYear;
     
     const daysInMonth = new Date(year, ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"].indexOf(monthName) + 1, 0).getDate();
 
@@ -680,10 +690,10 @@ function renderSchedule(monthName) {
         const date = new Date(year, ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"].indexOf(monthName), day);
         const dayOfWeek = date.getDay();
         const dateString = date.toISOString().split('T')[0];
-        return (dayOfWeek === 0 || dayOfWeek === 6) || holidays2026.includes(dateString);
+        return (dayOfWeek === 0 || dayOfWeek === 6) || (year === 2027 ? holidays2027 : holidays2026).includes(dateString);
     }
 
-    const hourMap = { 'A': '8', 'B': '5', 'C': '10' };
+    const hourMap = { 'A': '8', 'B': '5', 'C': '10', 'E': '9' };
 
     clearSelection();
 
@@ -718,15 +728,18 @@ function renderSchedule(monthName) {
             } else if (hourMap[s]) {
                 scrollHtml += `<td class="shift-D ${isToday ? 'today-column' : ''} ${isHoliday ? 'holiday-column' : ''}"><span class="hour-num">${hourMap[s]}</span></td>`;
             } else {
-                scrollHtml += `<td class="shift-${s} ${isToday ? 'today-column' : ''} ${isHoliday ? 'holiday-column' : ''}"></td>`;
+                const known = !s || s === 'D' || s === 'N' || s === 'S' || s === 'О' || s === 'K';
+                const code = known ? '' : `<span class="shift-code">${s}</span>`;
+                scrollHtml += `<td class="shift-${s} ${isToday ? 'today-column' : ''} ${isHoliday ? 'holiday-column' : ''}">${code}</td>`;
             }
 
-            if(['D', 'N', 'S', 'A', 'B', 'C'].includes(s)) {
+            if(['D', 'N', 'S', 'A', 'B', 'C', 'E'].includes(s)) {
                 shiftsCount++;
                 if (s === 'S') hours += 12;
                 else if (s === 'A') hours += 8;
                 else if (s === 'B') hours += 5;
                 else if (s === 'C') hours += 10;
+                else if (s === 'E') hours += 9;
                 else hours += 12;
             }
         }

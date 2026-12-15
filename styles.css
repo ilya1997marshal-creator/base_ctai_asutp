@@ -2533,3 +2533,14 @@ select.input {
     color: var(--text);
     white-space: nowrap;
 }
+
+/* ---------- нестандартные коды смен (0509, 0813 и т.п.) ---------- */
+.shift-code {
+    position: relative;
+    z-index: 1;
+    font-family: var(--mono);
+    font-size: 7.5px;
+    letter-spacing: -.02em;
+    color: var(--text-2);
+    white-space: nowrap;
+}
