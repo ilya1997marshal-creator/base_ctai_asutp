@@ -69,9 +69,9 @@
 
                         <div class="group-label">Энергоблоки</div>
         <div class="grid-2">
-            <button onclick="openBlockModal('block_1')" class="tile-btn">
+            <button id="block-1-btn" onclick="openBlockModal('block_1')" class="tile-btn">
                 <span class="row-num">01</span>
-                <span class="tile-title">Энергоблок 1<small class="kks-link">Поиск по KKS</small></span>
+                <span class="tile-title">Энергоблок 1</span>
             </button>
             <button onclick="openBlockModal('block_2')" class="tile-btn">
                 <span class="row-num">02</span>
@@ -548,7 +548,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V122</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V123</span></div>
     </section>
 </main>
 
@@ -590,6 +590,9 @@
 <div id="block-modal" class="modal hidden" onclick="if(event.target===this) closeBlockModal()">
     <div class="sheet">
         <div class="sheet-head">
+            <button class="icon-btn block-back" onclick="openBlockModal('block_1')" aria-label="Назад к разделам энергоблока 1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+            </button>
             <div class="sheet-title" id="modal-block-title"></div>
             <button class="icon-btn" onclick="closeBlockModal()" aria-label="Закрыть">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>

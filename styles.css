@@ -2438,11 +2438,9 @@ select.input {
 }
 
 /* ---------- ЭБ 1 · проектные диапазоны ---------- */
-.kks-link {
-    display: block;
-    color: var(--acc);
-    font: 11px/1.5 var(--mono);
-}
+#block-modal:not(.kks-open) .block-back { display: none; }
+.ranges-link:not(:last-child) { margin-bottom: 8px; }
+.ranges-link .row-icon { color: var(--acc); background: var(--acc-soft); }
 .kks-open .sheet { max-height: 92vh; max-height: 92dvh; }
 .kks-open .sheet-head { padding: 10px 16px; }
 .kks-open .sheet-title { font-size: clamp(14px, 4vw, 17px); }

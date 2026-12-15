@@ -11,7 +11,12 @@ const siemensDiagnostic = {
 };
 
 const blockData = {
-    "block_1": { title: "Блок 1", items: [] },
+    "block_1": {
+        title: "Энергоблок 1",
+        items: [
+            { type: "ranges", title: "Диапазоны", desc: "Поиск уставок по KKS" }
+        ]
+    },
     "block_2": { title: "Блок 2", items: [] },
     "block_3": { title: "Блок 3", items: [] },
     "block_4": { title: "Блок 4", items: [] },

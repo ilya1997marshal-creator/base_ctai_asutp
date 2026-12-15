@@ -774,22 +774,15 @@ function renderSchedule(monthName) {
 // ==================== БЛОКИ И ДИАГНОСТИКА ====================
 function openBlockModal(key) {
     const mData = blockData[key];
+    const modal = document.getElementById('block-modal');
     const list = document.getElementById('instructions-list');
     const title = document.getElementById('modal-block-title');
     if (!mData || !list) return;
 
     title.textContent = mData.title;
+    modal.classList.remove('kks-open');
+    list.onscroll = null;
     list.innerHTML = '';
-
-    if (key === 'block_1') {
-        const modal = document.getElementById('block-modal');
-        title.textContent = 'ЭБ 1 · Диапазоны и уставки';
-        modal.classList.add('kks-open');
-        modal.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
-        KksDirectory.open(list);
-        return;
-    }
 
     if (key === 'siemens_diag') {
         list.innerHTML = `
@@ -805,7 +798,22 @@ function openBlockModal(key) {
         let groupContainer = null;
 
         mData.items.forEach(item => {
-            if (item.type === 'header') {
+            if (item.type === 'ranges') {
+                const button = document.createElement('button');
+                button.className = 'row ranges-link';
+                button.innerHTML = `
+                    <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17a10 10 0 1 1 18 0M12 14l5-6M5 14h1M12 5v1M18 14h1"/><circle cx="12" cy="14" r="1.5"/></svg></span>
+                    <span class="row-main"><span class="row-title">${item.title}</span><span class="row-meta">${item.desc}</span></span>
+                    <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>`;
+                button.onclick = () => {
+                    title.textContent = 'ЭБ 1 · Диапазоны и уставки';
+                    modal.classList.add('kks-open');
+                    list.onscroll = null;
+                    list.replaceChildren();
+                    KksDirectory.open(list);
+                };
+                list.appendChild(button);
+            } else if (item.type === 'header') {
                 const header = document.createElement('div');
                 header.innerHTML = `<h4>${item.title}</h4>`;
                 list.appendChild(header);
@@ -868,6 +876,12 @@ function openBlockModal(key) {
         });
     }
 
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    list.scrollTop = 0;
+    list.querySelector('.ranges-link')?.focus({preventScroll: true});
+    if (mData.items.length < 2) return;
+
     const scrollTopBtn = document.createElement('div');
     scrollTopBtn.className = 'modal-sticky-top';
     scrollTopBtn.innerHTML = '<button aria-label="Наверх"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg></button>';
@@ -884,13 +898,8 @@ function openBlockModal(key) {
             scrollTopBtn.classList.remove('visible');
         }
     };
-    list.addEventListener('scroll', toggleScrollBtn);
-    list.scrollTop = 0;
+    list.onscroll = toggleScrollBtn;
     toggleScrollBtn();
-
-    const modal = document.getElementById('block-modal');
-    modal.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
 }
 
 function filterDiag(val) {
@@ -914,10 +923,10 @@ function filterDiag(val) {
 function closeBlockModal() {
     const modal = document.getElementById('block-modal');
     modal.classList.add('hidden');
-    if (modal.classList.contains('kks-open')) {
+    if (modal.classList.contains('kks-open') || modal.querySelector('.ranges-link')) {
         modal.classList.remove('kks-open');
         document.getElementById('instructions-list').replaceChildren();
-        document.querySelector('.kks-link').closest('button').focus({preventScroll: true});
+        document.getElementById('block-1-btn').focus({preventScroll: true});
     }
     document.body.style.overflow = '';
 }
