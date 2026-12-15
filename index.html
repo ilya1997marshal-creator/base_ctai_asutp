@@ -97,14 +97,14 @@
 
 <div class="group-label">Системы</div>
         <div class="stack">
-            <button onclick="openBlockModal('siemens_diag')" class="row">
+            <button id="siemens_diag" onclick="openBlockModal('siemens_diag')" class="row">
                 <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/></svg></span>
-                <span class="row-main"><span class="row-title">Диагностика Siemens</span><span class="row-meta">Коды индикаторов S7-300/400, ET200, SICAM</span></span>
+                <span class="row-main"><span class="row-title">Диагностика Siemens</span><span class="row-meta">SIMATIC S7, ET 200, SICAM AK 3</span></span>
                 <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
             </button>
-            <button onclick="openBlockModal('reglab_diag')" class="row">
+            <button id="reglab_diag" onclick="openBlockModal('reglab_diag')" class="row">
                 <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg></span>
-                <span class="row-main"><span class="row-title">Диагностика REGLAB</span><span class="row-meta">Модули PP, CU, AI 16 011</span></span>
+                <span class="row-main"><span class="row-title">Диагностика REGLAB</span><span class="row-meta">REGUL R500 · процессор, питание, ввод</span></span>
                 <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
             </button>
         </div>
@@ -548,7 +548,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V123</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V125</span></div>
     </section>
 </main>
 
@@ -587,12 +587,13 @@
 <!-- ================= МОДАЛКИ ================= -->
 
 <!-- Блок / диагностика -->
-<div id="block-modal" class="modal hidden" onclick="if(event.target===this) closeBlockModal()">
+<div id="block-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-block-title" onclick="if(event.target===this) closeBlockModal()">
     <div class="sheet">
         <div class="sheet-head">
             <button class="icon-btn block-back" onclick="openBlockModal('block_1')" aria-label="Назад к разделам энергоблока 1">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
             </button>
+            <svg class="diag-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
             <div class="sheet-title" id="modal-block-title"></div>
             <button class="icon-btn" onclick="closeBlockModal()" aria-label="Закрыть">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -601,6 +602,40 @@
         <div id="instructions-list" class="sheet-body"></div>
     </div>
 </div>
+
+<template id="diagnostics-template">
+    <div class="diag-panel">
+        <div class="diag-tools">
+            <div class="diag-scope" hidden>
+                <button class="diag-back" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+                    Все модули
+                </button>
+                <span class="diag-selected"></span>
+            </div>
+            <div class="diag-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+                <input type="search" class="input" placeholder="Модель, код или симптом" aria-label="Поиск по модели, коду или симптому" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                <button class="diag-clear" type="button" aria-label="Очистить поиск" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="diag-scroll">
+            <div class="diag-shortcuts" role="group" aria-label="Быстрый поиск"></div>
+            <div class="diag-heading">
+                <h3></h3>
+                <span class="diag-count" role="status" aria-atomic="true"></span>
+            </div>
+            <div class="diag-results"></div>
+            <div class="diag-empty" hidden>
+                <h3>Ничего не найдено</h3>
+                <p></p>
+                <button type="button">Сбросить поиск</button>
+            </div>
+        </div>
+    </div>
+</template>
 
 <template id="kks-template">
     <div class="kks-panel">
@@ -624,18 +659,15 @@
                         <circle cx="32" cy="31" r="9" fill="var(--surface)"/><path d="m39 38 6 6"/>
                     </svg>
                 </div>
-                <h3>Поиск по KKS</h3>
-                <p>Один раз выберите файл <b>block1-ranges.json</b> на этом устройстве. После импорта все четыре ведомости будут доступны без интернета.</p>
+                <h3>Диапазоны по KKS</h3>
+                <p>При первом открытии справочник сохранится на устройстве. Дальше поиск будет работать без интернета.</p>
             </div>
             <div class="kks-results"></div>
         </div>
         <p class="kks-error" role="alert" hidden></p>
         <div class="kks-storage">
             <span class="kks-state" role="status">Открываем справочник…</span>
-            <label class="kks-file" hidden>
-                <span>Выбрать справочник</span>
-                <input type="file" accept=".json,application/json">
-            </label>
+            <button type="button" class="kks-retry" hidden>Повторить</button>
         </div>
     </div>
 </template>
@@ -718,7 +750,25 @@
 <script src="questions.js"></script>
 <script src="questions-fire.js"></script>
 <script src="questions-labor.js"></script>
-<script src="ranges.js"></script>
+<script src="ranges.js?v=V125"></script>
+<script>
+    // V123 могла сохранить новую страницу раньше скриптов. Пока нет сети,
+    // открываем прежнюю базу скриптом, который уже есть в её кэше.
+    if (typeof KksDirectory === 'undefined') {
+        const fallback = document.createElement('script');
+        fallback.src = 'ranges.js';
+        fallback.onload = () => {
+            if (KksDirectory.getDirectory) return;
+            const intro = document.getElementById('kks-template').content.querySelector('.kks-intro');
+            intro.querySelector('p').textContent = 'Чтобы завершить обновление, подключитесь к интернету и снова откройте приложение.';
+            // Старый скрипт обращается к элементам импорта даже при чтении из IndexedDB.
+            intro.insertAdjacentHTML('beforeend', '<div hidden><span class="kks-file"><span></span><input type="file" disabled></span></div>');
+        };
+        document.head.append(fallback);
+    }
+</script>
+<script src="diagnostics-data.js"></script>
+<script src="diagnostics.js"></script>
 <script src="app.js"></script>
 <script src="dock.js"></script>
 <script src="hero.js"></script>

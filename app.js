@@ -773,30 +773,31 @@ function renderSchedule(monthName) {
 
 // ==================== БЛОКИ И ДИАГНОСТИКА ====================
 function openBlockModal(key) {
-    const mData = blockData[key];
+    const mData = blockData[key] || DiagnosticData[key];
     const modal = document.getElementById('block-modal');
     const list = document.getElementById('instructions-list');
     const title = document.getElementById('modal-block-title');
     if (!mData || !list) return;
 
     title.textContent = mData.title;
-    modal.classList.remove('kks-open');
+    modal.classList.remove('kks-open', 'hidden');
+    modal.classList.toggle('diag-open', !!mData.modules);
+    modal.onkeydown = null;
+    delete modal.dataset.diagnostic;
+    document.body.style.overflow = 'hidden';
     list.onscroll = null;
-    list.innerHTML = '';
+    list.replaceChildren();
+    list.scrollTop = 0;
 
-    if (key === 'siemens_diag') {
-        list.innerHTML = `
-            <div style="padding-bottom:12px">
-                <input type="text" oninput="filterDiag(this.value)" placeholder="Поиск по коду или описанию" class="input">
-            </div>
-        `;
+    if (mData.modules) {
+        modal.dataset.diagnostic = key;
+        Diagnostics.open(list, mData);
+        return;
     }
 
     if (!mData.items.length) {
         list.innerHTML += `<div class="duty-empty" style="padding:36px 0;text-align:center">Раздел пока пуст</div>`;
     } else {
-        let groupContainer = null;
-
         mData.items.forEach(item => {
             if (item.type === 'ranges') {
                 const button = document.createElement('button');
@@ -813,34 +814,6 @@ function openBlockModal(key) {
                     KksDirectory.open(list);
                 };
                 list.appendChild(button);
-            } else if (item.type === 'header') {
-                const header = document.createElement('div');
-                header.innerHTML = `<h4>${item.title}</h4>`;
-                list.appendChild(header);
-
-                groupContainer = document.createElement('div');
-                groupContainer.className = 'diag-group';
-                list.appendChild(groupContainer);
-            } else if (item.type === 'item' || item.code) {
-                const div = document.createElement('div');
-                div.className = "diag-card";
-
-                const tone = item.color === 'orange' ? 'orange' : (item.color === 'yellow' ? 'yellow' : 'red');
-                div.innerHTML = `
-                    <div class="diag-top">
-                        <span class="diag-code ${tone}">${item.code}</span>
-                        <div style="flex:1;min-width:0">
-                            <div class="diag-desc">${item.desc}</div>
-                            <span class="diag-act">${item.action}</span>
-                        </div>
-                    </div>
-                `;
-                
-                if (groupContainer) {
-                    groupContainer.appendChild(div);
-                } else {
-                    list.appendChild(div);
-                }
             } else {
                 const div = document.createElement('div');
                 div.className = "doc-row";
@@ -876,9 +849,6 @@ function openBlockModal(key) {
         });
     }
 
-    modal.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    list.scrollTop = 0;
     list.querySelector('.ranges-link')?.focus({preventScroll: true});
     if (mData.items.length < 2) return;
 
@@ -902,28 +872,16 @@ function openBlockModal(key) {
     toggleScrollBtn();
 }
 
-function filterDiag(val) {
-    const q = val.toLowerCase();
-    const cards = document.querySelectorAll('.diag-card');
-    cards.forEach(c => {
-        const text = c.innerText.toLowerCase();
-        c.style.display = text.includes(q) ? 'block' : 'none';
-    });
-    const headers = document.querySelectorAll('#instructions-list h4');
-    headers.forEach(header => {
-        const groupContainer = header.nextElementSibling;
-        if (groupContainer && groupContainer.classList.contains('diag-group')) {
-            const visibleItems = Array.from(groupContainer.children).filter(child => child.style.display !== 'none');
-            header.style.display = visibleItems.length > 0 ? 'block' : 'none';
-            groupContainer.style.display = visibleItems.length > 0 ? 'block' : 'none';
-        }
-    });
-}
-
 function closeBlockModal() {
     const modal = document.getElementById('block-modal');
     modal.classList.add('hidden');
-    if (modal.classList.contains('kks-open') || modal.querySelector('.ranges-link')) {
+    if (modal.dataset.diagnostic) {
+        modal.classList.remove('diag-open');
+        modal.onkeydown = null;
+        document.getElementById('instructions-list').replaceChildren();
+        document.getElementById(modal.dataset.diagnostic).focus({preventScroll: true});
+        delete modal.dataset.diagnostic;
+    } else if (modal.classList.contains('kks-open') || modal.querySelector('.ranges-link')) {
         modal.classList.remove('kks-open');
         document.getElementById('instructions-list').replaceChildren();
         document.getElementById('block-1-btn').focus({preventScroll: true});

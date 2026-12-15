@@ -1,5 +1,7 @@
-// ЭБ1: в скрипте только логика. Пакет с проектными данными выбирают на устройстве.
+// ЭБ1: контрольная сумма компактного directories/eb1.json — версия справочника.
+// При обновлении пакета меняем её вместе с версией приложения и кэша.
 const KksDirectory = (() => {
+    const revision = '212c2dc60871f63c9182f3e0148dd2da753f5c968a73ca71278c651e838ddfaa';
     const similar = {А:'A', В:'B', С:'C', Е:'E', Н:'H', К:'K', М:'M', О:'O', Р:'P', Т:'T', Х:'X', У:'Y'};
     const keyOf = s => s.toUpperCase().replace(/[\s_‐‑–—-]+/g, '')
         .replace(/[АВСЕНКМОРТХУ]/g, c => similar[c]);
@@ -93,6 +95,64 @@ const KksDirectory = (() => {
         });
     }
 
+    async function isCurrent(bytes) {
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === revision;
+    }
+
+    function fetchRelease(signal) {
+        return fetch(`./directories/eb1.json?v=${revision}`, {signal, cache: 'no-store'});
+    }
+
+    async function install(download, save) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        let data, rows;
+        try {
+            const response = await download(controller.signal);
+            if (response.status !== 200 || response.redirected) throw new Error('network');
+            const bytes = await response.arrayBuffer();
+            if (!bytes.byteLength || bytes.byteLength > 4 * 1024 * 1024) throw new Error('size');
+            if (!await isCurrent(bytes)) throw new Error('revision');
+            data = JSON.parse(new TextDecoder().decode(bytes));
+            rows = prepare(data);
+        } finally {
+            clearTimeout(timeout);
+        }
+        return saveRelease(data, rows, save);
+    }
+
+    async function saveRelease(data, rows, save) {
+        try {
+            await save(data);
+            return {rows, saved: true};
+        } catch {
+            // Повторяем только запись показанной версии, даже если сеть уже пропала.
+            return {rows, saved: false, issue: 'storage', retrySave: () => saveRelease(data, rows, save)};
+        }
+    }
+
+    let update;
+    async function getDirectory({read = storage, save = storage, download = fetchRelease, onLocal} = {}) {
+        let rows;
+        try {
+            const data = await read();
+            if (data) {
+                rows = prepare(data);
+                // В IndexedDB с V123 хранится уже разобранный пакет, восстанавливаем компактный JSON.
+                if (await isCurrent(new TextEncoder().encode(JSON.stringify(data)))) return {rows, saved: true};
+            }
+        } catch { /* Нет доступа к БД или старая запись повреждена — пробуем получить пакет. */ }
+        if (rows && onLocal) onLocal(rows);
+        try {
+            // Два быстрых открытия одного раздела делят один запрос и одну запись.
+            if (!update) update = install(download, save).finally(() => { update = null; });
+            return await update;
+        } catch {
+            return {rows: rows || [], saved: !!rows, issue: 'download'};
+        }
+    }
+
     function el(tag, cls, text) {
         const node = document.createElement(tag);
         node.className = cls;
@@ -161,7 +221,7 @@ const KksDirectory = (() => {
         const panel = list.querySelector('.kks-panel');
         const find = selector => panel.querySelector(selector);
         const input = find('input[type=search]');
-        const file = find('input[type=file]');
+        const retry = find('.kks-retry');
         const results = find('.kks-results');
         const filters = find('.kks-filters');
         const status = find('.kks-state');
@@ -236,6 +296,7 @@ const KksDirectory = (() => {
         function render() {
             const query = input.value.trim();
             const {exact, hits} = search(rows, query, section);
+            if (offset >= hits.length) offset = 0;
             find('.kks-clear').hidden = !input.value;
             filters.hidden = exact;
             for (const chip of filters.children) {
@@ -305,50 +366,53 @@ const KksDirectory = (() => {
         }
 
         function display(records) {
+            if (!panel.isConnected || rows === records) return;
+            const first = !rows;
+            const top = scroll.scrollTop;
             rows = records;
             panel.classList.add('kks-ready');
             find('.kks-intro').hidden = true;
             find('.kks-tools').hidden = false;
-            find('.kks-file span').textContent = 'Заменить файл';
-            status.textContent = `На устройстве · ${rows.length.toLocaleString('ru-RU')} строк`;
-            section = '';
-            refresh();
-            if (panel.isConnected) input.focus({preventScroll: true});
+            render();
+            if (first) input.focus({preventScroll: true});
+            else scroll.scrollTop = top;
         }
 
-        file.onchange = async () => {
-            const selected = file.files[0];
-            if (!selected) return;
-            file.disabled = true;
+        let retrySave;
+        async function load() {
+            retry.hidden = true;
             warn('');
-            let data, records;
-            try {
-                if (selected.size > 4 * 1024 * 1024) throw new Error('size');
-                data = JSON.parse(await selected.text());
-                records = prepare(data);
-                await storage(data);
-                display(records);
-            } catch {
-                const reason = records ? 'Не удалось сохранить справочник. Проверьте свободное место.' :
-                    'Файл не подходит. Выберите полный справочник ЭБ1 в формате JSON.';
-                warn(reason + (rows ? ' Прежние данные сохранены.' : ''));
-            } finally {
-                file.value = '';
-                file.disabled = false;
+            status.classList.remove('kks-saved');
+            status.textContent = retrySave ? 'Сохраняем на устройстве…' :
+                rows ? 'Обновляем справочник…' : 'Загружаем справочник…';
+            const result = retrySave ? await retrySave() : await getDirectory({
+                onLocal(records) {
+                    if (!panel.isConnected) return;
+                    if (!rows) display(records);
+                    status.textContent = 'На устройстве · обновляем справочник…';
+                }
+            });
+            if (!panel.isConnected) return;
+            retrySave = result.retrySave;
+            if (result.rows.length && (!rows || result.issue !== 'download')) display(result.rows);
+            if (result.issue === 'download') {
+                status.textContent = result.saved ? 'Сохранённая версия' : '';
+                warn(rows ? 'Не удалось обновить справочник. Показаны прежние данные.' :
+                    'Не удалось загрузить справочник. Проверьте интернет и повторите попытку.');
+            } else if (!result.saved) {
+                status.textContent = 'Только до закрытия раздела';
+                warn('Поиск доступен, но сохранить справочник не удалось. Проверьте свободное место и доступ к хранилищу.');
+            } else {
+                status.classList.add('kks-saved');
+                status.textContent = `Доступно без интернета · ${rows.length.toLocaleString('ru-RU')} строк`;
             }
-        };
-        try {
-            const data = await storage();
-            status.textContent = '';
-            if (data) display(prepare(data));
-        } catch {
-            status.textContent = '';
-            warn('Не удалось открыть локальную базу. Проверьте доступ к хранилищу и выберите файл заново.');
+            retry.hidden = !result.issue;
         }
-        find('.kks-file').hidden = false;
+        retry.onclick = load;
+        await load();
     }
 
-    return {prepare, search, scale, open};
+    return {prepare, search, scale, getDirectory, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = KksDirectory;
