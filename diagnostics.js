@@ -2,6 +2,7 @@ const Diagnostics = (() => {
     function words(text) {
         return text.toLowerCase().replace(/ё/g, 'е')
             .replace(/в(?=[12](?!\d))/g, 'b')
+            .replace(/\b(b|pw|mb|bf|batt|rack|bus|ifm)[\s–—-]+(\d+f?)\b/g, '$1$2')
             .replace(/(\d),(\d)/g, '$1.$2')
             .replace(/\bdc\s*(5|24)\s*v\b/g, 'dc$1v')
             .replace(/(\d)\s*(?:гц|hz)/g, '$1гц')
@@ -10,52 +11,77 @@ const Diagnostics = (() => {
             .replace(/горит|горят|светится|светятся/g, 'горит')
             .replace(/(?:мига|морга)(?:ет|ют|ние)/g, 'мигает')
             .replace(/(красн|зелен|желт)(?:ый|ыми?|ая|ое)/g, '$1')
+            .replace(/(внутренн|внешн)(?:яя|юю|ей|ий|его|ее)(?![а-я])/g, '$1')
             .replace(/(питани|связ|ошибк|батаре)(?:е|я|и|ь|а|у)(?![а-я])/g, '$1')
             .match(/[a-zа-я0-9]+(?:\.\d+)*(?:гц)?/g) || [];
     }
 
     // Маркировку вводят как с разделителями, так и слитно: IM 153-2, IM1532, DC5V.
     function labels(text) {
+        const range = /^Канал (\d+)[–-](\d+)$/.exec(text);
+        if (range) {
+            const channels = words(text);
+            for (let n = Number(range[1]); n <= Number(range[2]); n++) channels.push(`канал${n}`);
+            return channels;
+        }
         return text.split(/[+/,·]/).flatMap(part => {
             const tokens = words(part);
             return [...tokens, tokens.join(''), tokens.slice(1).join('')];
         });
     }
 
-    // В паре RUN/ERR нужно сопоставить глагол именно со своей лампой.
-    function matchesState(state, terms) {
-        const parts = state.split(/,\s+/).map(words);
-        const verbs = ['горит', 'мигает', 'погашен'];
-        return terms.every((term, i) => {
-            if (!verbs.includes(term)) return true;
-            const previous = terms[i - 1];
-            const own = parts.find(part => part[0] === previous);
-            return own ? own.includes(term) : parts.some(part => part.includes(term));
-        });
+    const verbs = new Set(['горит', 'мигает', 'погашен']);
+
+    // «Мигает RUN, не горит ERR» и «RUN мигает ERR не горит» дают одни и те же пары.
+    function observations(query, codes) {
+        const pairs = [];
+        for (const phrase of query.split(/[,;](?!\d)/)) {
+            const tokens = words(phrase).filter(t => codes.has(t) || verbs.has(t));
+            const actions = tokens.filter(t => verbs.has(t));
+            if (actions.length === 1 && /горят|мигают|моргают|светятся/i.test(phrase)) {
+                for (const id of tokens.filter(t => codes.has(t))) pairs.push([id, actions[0]]);
+                continue;
+            }
+            for (let i = 0; i + 1 < tokens.length; i++) {
+                const a = tokens[i], b = tokens[i + 1];
+                if (codes.has(a) && verbs.has(b)) pairs.push([a, b]);
+                else if (verbs.has(a) && codes.has(b)) pairs.push([b, a]);
+                else continue;
+                i++;
+            }
+        }
+        return pairs;
     }
 
     function search(modules, query, selected = null) {
-        const terms = words(query);
+        const terms = words(query.replace(/канал\s*№?\s*(\d+)/gi, 'канал$1'));
         // Точный код важнее части слова (ERR ≠ error) или упоминания в подсказке.
         const codes = new Set(modules.flatMap(m => m.entries.flatMap(e => labels(e.code)))
             .filter(label => /^[a-z][a-z0-9]*$/.test(label)));
+        const pairs = observations(query, codes);
         const results = [];
         for (const module of modules) {
             if (selected && selected !== module) continue;
             const model = labels(`${module.name} · ${module.description}`);
-            const remaining = terms.filter(term => !model.some(label => label.startsWith(term)));
+            const remaining = terms.filter(term => !(term === 'постоянно' && terms.includes('горит'))
+                && !model.some(label => label.startsWith(term)));
             const entries = remaining.length ? module.entries.filter(entry => {
                 const identifiers = labels(entry.code);
                 const state = words(entry.state);
+                if (entry.lights && pairs.length) {
+                    const actual = Object.entries(entry.lights).map(([id, value]) => [words(id)[0], words(value)[0]]);
+                    if (!pairs.every(([id, verb]) => actual.some(([key, value]) => key === id && value === verb))) return false;
+                }
                 const detail = words(`${entry.meaning} ${entry.check}`);
                 return remaining.every(term => {
                     if (term.endsWith('гц')) return term === `${entry.hz}гц`;
+                    if (verbs.has(term)) return state.includes(term);
                     if (codes.has(term)) return identifiers.includes(term) || state.includes(term);
                     if (identifiers.some(label => label.startsWith(term))) return true;
                     if (state.includes(term)) return true;
                     if (/^\d+(?:\.\d+)?(?:гц)?$/.test(term)) return false;
                     return [...state, ...detail].some(word => word.startsWith(term));
-                }) && matchesState(entry.state, remaining);
+                });
             }) : module.entries;
             if (entries.length) results.push({module, entries});
         }

@@ -100,6 +100,44 @@ test('two LEDs in opposite states cannot match each other', () => {
     assert.equal(search(reglab, 'В1 моргает красным')[0].entries.length, 1);
 });
 
+test('a verb before its LED and a verb after it describe the same observation', () => {
+    for (const query of ['мигает RUN, не горит ERR', 'мигает RUN ERR не горит', 'ERR не горит, мигает RUN']) {
+        const found = search(reglab, query).flatMap(g => g.entries);
+        assert.deepEqual(found.map(e => e.state), ['RUN мигает, ERR не горит'], query);
+    }
+    assert.equal(search(siemens, 'IM153-2 ON не горит BF горит').length, 0);
+    assert.equal(search(siemens, 'PS407 DC5V мигает DC24V не горит').length, 0);
+    assert.equal(search(siemens, 'PS407 DC5V мигает DC24V горит')[0].entries.length, 1);
+    assert.equal(search(siemens, 'IM153-2 ON горит BF не горит')[0].entries[0].tone, 'ok');
+});
+
+test('separator inside an indicator cannot turn a bus number into a supply voltage', () => {
+    for (const query of ['PW-2', 'PW 2', 'PW2']) {
+        const groups = search(reglab, query);
+        assert.deepEqual(groups.flatMap(g => g.entries.map(e => e.code)), ['PW1 / PW2', 'PW1 / PW2'], query);
+    }
+    for (const query of ['B 2 мигает красным', 'B-2 мигает красным']) {
+        assert.equal(search(reglab, query)[0].entries[0].code, 'B1 / B2');
+    }
+    assert.equal(search(siemens, 'PS407 BATT-1F')[0].entries[0].code, 'BATT1F');
+});
+
+test('all sixteen analog inputs and only those inputs match the channel range', () => {
+    for (let n = 1; n <= 16; n++) {
+        const entries = search(reglab, `канал ${n} горит красным`).flatMap(g => g.entries);
+        assert.deepEqual(entries.map(e => e.code), ['Канал 1–16'], `канал ${n}`);
+    }
+    for (const n of [0, 17, 161]) assert.equal(search(reglab, `канал ${n} горит красным`).length, 0);
+});
+
+test('a steady red bus light and a Russian internal error description are searchable as observed', () => {
+    for (const query of ['B1 горит постоянно красным', 'B2 постоянно горит красным']) {
+        assert.deepEqual(search(reglab, query).flatMap(g => g.entries.map(e => e.state)), ['Горит красным']);
+    }
+    const internal = search(reglab, 'внутренняя ошибка модуля').flatMap(g => g.entries);
+    assert.deepEqual(internal.map(e => e.state), ['RUN не горит, ERR мигает']);
+});
+
 test('module list, nested and empty searches never remove records from the directory', () => {
     const initial = structuredClone(reglab);
     const selected = reglab.find(m => m.name === 'AI 16 011');
