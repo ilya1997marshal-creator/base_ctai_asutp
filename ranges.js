@@ -218,7 +218,7 @@ const KksDirectory = (() => {
         const panel = list.querySelector('.kks-panel');
         const find = selector => panel.querySelector(selector);
         const input = find('input[type=search]');
-        const file = find('input[type=file]');
+        const retry = find('.kks-retry');
         const results = find('.kks-results');
         const filters = find('.kks-filters');
         const status = find('.kks-state');
@@ -293,6 +293,7 @@ const KksDirectory = (() => {
         function render() {
             const query = input.value.trim();
             const {exact, hits} = search(rows, query, section);
+            if (offset >= hits.length) offset = 0;
             find('.kks-clear').hidden = !input.value;
             filters.hidden = exact;
             for (const chip of filters.children) {
@@ -362,47 +363,47 @@ const KksDirectory = (() => {
         }
 
         function display(records) {
+            if (!panel.isConnected || rows === records) return;
+            const first = !rows;
+            const top = scroll.scrollTop;
             rows = records;
             panel.classList.add('kks-ready');
             find('.kks-intro').hidden = true;
             find('.kks-tools').hidden = false;
-            find('.kks-file span').textContent = 'Заменить файл';
-            status.textContent = `На устройстве · ${rows.length.toLocaleString('ru-RU')} строк`;
-            section = '';
-            refresh();
-            if (panel.isConnected) input.focus({preventScroll: true});
+            render();
+            if (first) input.focus({preventScroll: true});
+            else scroll.scrollTop = top;
         }
 
-        file.onchange = async () => {
-            const selected = file.files[0];
-            if (!selected) return;
-            file.disabled = true;
+        async function load() {
+            retry.hidden = true;
             warn('');
-            let data, records;
-            try {
-                if (selected.size > 4 * 1024 * 1024) throw new Error('size');
-                data = JSON.parse(await selected.text());
-                records = prepare(data);
-                await storage(data);
-                display(records);
-            } catch {
-                const reason = records ? 'Не удалось сохранить справочник. Проверьте свободное место.' :
-                    'Файл не подходит. Выберите полный справочник ЭБ1 в формате JSON.';
-                warn(reason + (rows ? ' Прежние данные сохранены.' : ''));
-            } finally {
-                file.value = '';
-                file.disabled = false;
+            status.classList.remove('kks-saved');
+            status.textContent = rows ? 'Обновляем справочник…' : 'Загружаем справочник…';
+            const result = await getDirectory({
+                onLocal(records) {
+                    if (!panel.isConnected) return;
+                    if (!rows) display(records);
+                    status.textContent = 'На устройстве · обновляем справочник…';
+                }
+            });
+            if (!panel.isConnected) return;
+            if (result.rows.length && (!rows || result.issue !== 'download')) display(result.rows);
+            if (result.issue === 'download') {
+                status.textContent = rows ? 'Сохранённая версия' : '';
+                warn(rows ? 'Не удалось обновить справочник. Показаны прежние данные.' :
+                    'Не удалось загрузить справочник. Проверьте интернет и повторите попытку.');
+            } else if (!result.saved) {
+                status.textContent = 'Только до закрытия раздела';
+                warn('Поиск доступен, но сохранить справочник не удалось. Проверьте свободное место и доступ к хранилищу.');
+            } else {
+                status.classList.add('kks-saved');
+                status.textContent = `Доступно без интернета · ${rows.length.toLocaleString('ru-RU')} строк`;
             }
-        };
-        try {
-            const data = await storage();
-            status.textContent = '';
-            if (data) display(prepare(data));
-        } catch {
-            status.textContent = '';
-            warn('Не удалось открыть локальную базу. Проверьте доступ к хранилищу и выберите файл заново.');
+            retry.hidden = !result.issue;
         }
-        find('.kks-file').hidden = false;
+        retry.onclick = load;
+        await load();
     }
 
     return {prepare, search, scale, getDirectory, open};

@@ -548,7 +548,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V124</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V125</span></div>
     </section>
 </main>
 
@@ -659,18 +659,15 @@
                         <circle cx="32" cy="31" r="9" fill="var(--surface)"/><path d="m39 38 6 6"/>
                     </svg>
                 </div>
-                <h3>Поиск по KKS</h3>
-                <p>Один раз выберите файл <b>block1-ranges.json</b> на этом устройстве. После импорта все четыре ведомости будут доступны без интернета.</p>
+                <h3>Диапазоны по KKS</h3>
+                <p>При первом открытии справочник сохранится на устройстве. Дальше поиск будет работать без интернета.</p>
             </div>
             <div class="kks-results"></div>
         </div>
         <p class="kks-error" role="alert" hidden></p>
         <div class="kks-storage">
             <span class="kks-state" role="status">Открываем справочник…</span>
-            <label class="kks-file" hidden>
-                <span>Выбрать справочник</span>
-                <input type="file" accept=".json,application/json">
-            </label>
+            <button type="button" class="kks-retry" hidden>Повторить</button>
         </div>
     </div>
 </template>
@@ -753,7 +750,7 @@
 <script src="questions.js"></script>
 <script src="questions-fire.js"></script>
 <script src="questions-labor.js"></script>
-<script src="ranges.js"></script>
+<script src="ranges.js?v=V125"></script>
 <script src="diagnostics-data.js"></script>
 <script src="diagnostics.js"></script>
 <script src="app.js"></script>
