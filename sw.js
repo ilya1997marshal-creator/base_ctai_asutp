@@ -5,7 +5,7 @@
  * отдаётся сохранённая копия страницы.
  */
 
-const CACHE_NAME = 'ctai-base-v44';
+const CACHE_NAME = 'ctai-base-v45';
 const OFFLINE_PAGE = './index.html';
 
 const CORE = [
@@ -14,6 +14,8 @@ const CORE = [
   './styles.css',
   './app.js',
   './ranges.js',
+  './diagnostics-data.js',
+  './diagnostics.js',
   './dock.js',
   './hero.js',
   './data.js',

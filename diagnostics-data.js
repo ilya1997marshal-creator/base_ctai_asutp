@@ -367,8 +367,8 @@ const DiagnosticData = (() => {
     ];
 
     return {
-        siemens_diag: {title: 'Диагностика Siemens', modules: siemens},
-        reglab_diag: {title: 'Диагностика REGLAB', modules: reglab}
+        siemens_diag: {title: 'Диагностика Siemens', modules: siemens, shortcuts: ['SF', 'REDF', 'BF', 'INTF', 'BAF']},
+        reglab_diag: {title: 'Диагностика REGLAB', modules: reglab, shortcuts: ['B1', 'RUN', 'PF + RUN', 'RDD', 'PWR']}
     };
 })();
 

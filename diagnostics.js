@@ -60,7 +60,174 @@ const Diagnostics = (() => {
         return results;
     }
 
-    return {search};
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text) node.textContent = text;
+        return node;
+    }
+
+    const paths = {
+        cpu: 'M6 6h12v12H6z M10 10h4v4h-4z M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3M18 9h3m-3 6h3',
+        power: 'M14 2 4 14h7l-1 8 10-12h-7z',
+        network: 'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4M6 16v-4h12v4',
+        signal: 'M2 12h4l3-9 5 18 3-9h5',
+        next: 'm9 5 7 7-7 7',
+        book: 'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14'
+    };
+
+    function icon(name, className) {
+        const wrap = el('span', className);
+        wrap.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+        return wrap;
+    }
+
+    function countLabel(n) {
+        const one = n % 10 === 1 && n % 100 !== 11;
+        const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+        return `${n} ${one ? 'состояние' : few ? 'состояния' : 'состояний'}`;
+    }
+
+    function moduleButton(module) {
+        const button = el('button', 'row diag-module');
+        const label = el('span', 'row-main');
+        label.append(el('span', 'row-title', module.name), el('span', 'row-meta', module.description));
+        const count = el('span', 'diag-num', String(module.entries.length));
+        count.setAttribute('aria-label', countLabel(module.entries.length));
+        button.append(icon(module.icon, 'row-icon'), label, count, icon('next', 'chev'));
+        return button;
+    }
+
+    function card(module, entry, showModel) {
+        const details = el('details', `diag-entry diag-${entry.tone}`);
+        const summary = el('summary', 'diag-summary');
+        const label = el('span', 'diag-label');
+        label.append(el('span', 'diag-id', entry.code));
+        if (showModel) label.append(el('span', 'diag-model', module.name));
+        const text = el('span', 'diag-text');
+        text.append(label, el('span', 'diag-state', entry.state));
+        summary.append(text, icon('next', 'diag-chevron'));
+        const body = el('div', 'diag-body');
+        const source = el('div', entry.source ? 'diag-source' : 'diag-source diag-general');
+        source.append(icon('book', 'diag-book'),
+            el('span', '', entry.source || 'Общая подсказка · уточните исполнение по руководству модуля.'));
+        body.append(el('p', 'diag-meaning', entry.meaning), el('h4', '', 'Что проверить'),
+            el('p', 'diag-check', entry.check), source);
+        details.append(summary, body);
+        details.ontoggle = () => {
+            if (details.open) details.scrollIntoView({block: 'nearest'});
+        };
+        return details;
+    }
+
+    function open(list, directory) {
+        list.append(document.getElementById('diagnostics-template').content.cloneNode(true));
+        const modal = list.closest('.modal');
+        const find = selector => list.querySelector(selector);
+        const input = find('input');
+        const clear = find('.diag-clear');
+        const back = find('.diag-back');
+        const scroll = find('.diag-scroll');
+        const shortcuts = find('.diag-shortcuts');
+        const results = find('.diag-results');
+        const empty = find('.diag-empty');
+        const close = modal.querySelector('[aria-label="Закрыть"]');
+        let selected = null;
+        let previousScroll = 0;
+
+        function render() {
+            const query = input.value.trim();
+            const browsing = !query && !selected;
+            const groups = search(directory.modules, query, selected);
+            const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
+            clear.hidden = !input.value;
+            shortcuts.hidden = !browsing;
+            find('.diag-scope').hidden = !selected;
+            find('.diag-selected').textContent = selected?.name || '';
+            input.placeholder = selected ? 'Код или симптом' : 'Модель, код или симптом';
+            find('.diag-heading h3').textContent = browsing ? 'Модули' : query ? 'Результаты' : 'Индикация';
+            find('.diag-count').textContent = countLabel(count);
+            empty.hidden = !!count;
+            if (!count) {
+                find('.diag-empty p').textContent = selected ? `В разделе «${selected.name}» нет совпадений.`
+                    : 'Проверьте маркировку или сократите запрос.';
+                find('.diag-empty button').textContent = selected ? 'Искать во всех модулях' : 'Сбросить поиск';
+            }
+            results.classList.toggle('diag-modules', browsing);
+            results.replaceChildren();
+            for (const {module, entries} of groups) {
+                if (browsing) {
+                    const button = moduleButton(module);
+                    button.onclick = () => {
+                        previousScroll = scroll.scrollTop;
+                        selected = module;
+                        input.value = '';
+                        render();
+                        back.focus({preventScroll: true});
+                    };
+                    results.append(button);
+                } else {
+                    for (const entry of entries) results.append(card(module, entry, !selected));
+                }
+            }
+            scroll.scrollTop = 0;
+        }
+
+        function reset() {
+            input.value = '';
+            render();
+            input.focus({preventScroll: true});
+        }
+
+        for (const code of directory.shortcuts) {
+            const button = el('button', '', code);
+            button.onclick = () => {
+                input.value = code;
+                render();
+                find('summary')?.focus({preventScroll: true});
+            };
+            shortcuts.append(button);
+        }
+        back.onclick = () => {
+            const index = directory.modules.indexOf(selected);
+            selected = null;
+            input.value = '';
+            render();
+            scroll.scrollTop = previousScroll;
+            results.children[index]?.focus({preventScroll: true});
+        };
+        input.oninput = render;
+        input.onkeydown = event => {
+            if (event.key === 'Enter') find('summary')?.focus({preventScroll: true});
+        };
+        clear.onclick = reset;
+        find('.diag-empty button').onclick = () => {
+            if (!selected) return reset();
+            selected = null;
+            render();
+            (find('summary') || input).focus({preventScroll: true});
+        };
+        modal.onkeydown = event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                if (input.value) reset();
+                else if (selected) back.click();
+                else close.click();
+            } else if (event.key === 'Tab') {
+                const controls = [...modal.querySelectorAll('button, input, summary')].filter(node => node.offsetWidth);
+                const first = controls[0], last = controls[controls.length - 1];
+                if (event.target === (event.shiftKey ? first : last)) {
+                    event.preventDefault();
+                    (event.shiftKey ? last : first).focus();
+                }
+            }
+        };
+        render();
+        (matchMedia('(pointer: fine)').matches ? input : close).focus({preventScroll: true});
+    }
+
+    return {search, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = Diagnostics;

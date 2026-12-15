@@ -1991,25 +1991,6 @@ select.input {
     margin-bottom: 8px;
 }
 
-#instructions-list h4 {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: .02em;
-    color: var(--text-2);
-    margin: 16px 0 8px;
-}
-
-#instructions-list > div:first-child h4 {
-    margin-top: 0;
-}
-
-.diag-top {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-}
-
 .diag-code {
     flex: none;
     padding: 3px 7px;
@@ -2023,24 +2004,137 @@ select.input {
     color: var(--text);
 }
 
-.diag-code.red { color: var(--err); border-color: rgba(207, 107, 112, .3); }
-.diag-code.orange { color: var(--warn); border-color: rgba(211, 160, 65, .3); }
-.diag-code.yellow { color: var(--warn); border-color: rgba(211, 160, 65, .22); }
-
 .diag-desc {
     font-size: 13.5px;
     line-height: 1.45;
     color: var(--text);
 }
 
-.diag-act {
-    display: block;
-    font-size: 12.5px;
-    line-height: 1.45;
+/* ---------- Диагностика · поиск и модули ---------- */
+.diag-pulse, .diag-panel [hidden] { display: none; }
+.diag-open .sheet {
+    height: 720px;
+    max-height: 92vh;
+    max-height: min(92dvh, 100dvh - 54px);
+}
+.diag-open[data-diagnostic="reglab_diag"] .sheet { height: 610px; }
+.diag-open .sheet-head { border: 0; padding: 12px 16px 10px; gap: 10px; }
+.diag-open .sheet-head .icon-btn { width: 40px; height: 40px; margin-right: -6px; }
+.diag-open .diag-pulse { display: block; width: 23px; color: var(--acc); flex: none; }
+.diag-open .sheet-title { flex: 1; font-size: clamp(15px, 4.5vw, 18px); }
+.diag-open .sheet-body { padding: 0; overflow: hidden; min-height: 0; }
+.diag-panel { display: flex; flex-direction: column; height: 100%; }
+.diag-tools { padding: 0 16px 12px; }
+.diag-scope, .diag-heading, .diag-back, .diag-shortcuts, .diag-summary, .diag-label, .diag-source {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.diag-scope, .diag-heading { justify-content: space-between; }
+.diag-scope { margin: -4px 0 8px; border-top: 1px solid var(--line); }
+.diag-back { height: 42px; padding: 0; flex: none; color: var(--acc); font-size: 13px; font-weight: 500; }
+.diag-back svg { width: 17px; }
+.diag-selected { font: 500 13px var(--mono); text-align: right; overflow-wrap: anywhere; }
+.diag-field { position: relative; }
+.diag-field > svg { position: absolute; top: 13px; left: 13px; width: 20px; color: var(--text-2); pointer-events: none; }
+.diag-field input {
+    height: 46px;
+    background: var(--surface);
+    border-color: var(--line-2);
+    border-radius: 12px;
+    padding: 0 42px;
+    font-size: 16px;
+}
+.diag-field input::placeholder { color: var(--text-2); font-size: 14px; }
+.diag-field input::-webkit-search-cancel-button { display: none; }
+.diag-clear { position: absolute; right: 0; top: 0; width: 44px; height: 46px; color: var(--text-2); }
+.diag-clear svg { width: 20px; margin: auto; }
+.diag-scroll { padding: 0 16px 18px; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 6px; }
+.diag-shortcuts { gap: 6px; margin-bottom: 12px; }
+.diag-shortcuts button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    min-height: 38px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-ctl);
+    background: var(--acc-soft);
+    color: var(--acc);
+    font: 500 13px var(--mono);
+    white-space: nowrap;
+}
+.diag-shortcuts button:hover, .diag-shortcuts button:active { border-color: var(--acc); }
+.diag-heading { padding: 8px 2px 10px; }
+.diag-heading h3 { font-size: 15px; font-weight: 600; }
+.diag-count, .diag-num { font: 12px var(--mono); color: var(--text-2); }
+.diag-modules {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+.diag-module { border: 0; border-radius: 0; padding: 13px 12px; gap: 10px; }
+.diag-module + .diag-module { border-top: 1px solid var(--line); }
+.diag-module:focus-visible, .diag-summary:focus-visible { outline-offset: -2px; }
+.diag-module .row-title { font-size: 15px; font-weight: 600; white-space: normal; }
+.diag-module .row-meta { color: var(--text-2); line-height: 1.4; margin-top: 3px; }
+.diag-module .row-icon { width: 36px; height: 36px; color: var(--acc); background: var(--acc-soft); border: 0; }
+.diag-module .row-icon svg { width: 20px; height: 20px; }
+.diag-num { min-width: 24px; padding: 3px 5px; background: var(--surface-3); border-radius: 6px; text-align: center; }
+.diag-module .chev { margin-left: -6px; }
+.diag-module:is(:hover, :focus-visible) .chev { color: var(--acc); }
+.diag-entry {
+    --tone: var(--acc);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    overflow-wrap: anywhere;
+}
+.diag-entry + .diag-entry { margin-top: 8px; }
+.diag-fault { --tone: var(--err); }
+.diag-warn { --tone: var(--warn); }
+.diag-ok { --tone: var(--ok); }
+.diag-entry:hover, .diag-entry[open] { border-color: var(--line-2); }
+.diag-summary { list-style: none; padding: 13px 14px; cursor: pointer; border-radius: inherit; }
+.diag-summary::-webkit-details-marker { display: none; }
+.diag-text { min-width: 0; flex: 1; }
+.diag-label { flex-wrap: wrap; gap: 5px 10px; }
+.diag-id {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font: 600 14px/1.35 var(--mono);
+    background: var(--surface-2);
+    background: color-mix(in srgb, var(--tone) 12%, transparent);
+    color: color-mix(in srgb, var(--tone) 79%, var(--text));
+}
+.diag-model { font: 500 12px var(--mono); color: var(--text-2); }
+.diag-state { display: block; margin-top: 6px; font-size: 14px; }
+.diag-chevron { flex: none; color: var(--text-2); transform: rotate(90deg); }
+.diag-chevron svg { width: 16px; }
+.diag-entry[open] .diag-chevron { transform: rotate(-90deg); color: var(--acc); }
+.diag-body { border-top: 1px solid var(--line); margin: 0 14px; padding: 12px 0; font-size: 14px; line-height: 1.5; }
+.diag-body h4 { font-size: 13px; color: var(--acc); font-weight: 600; margin: 12px 0 3px; }
+.diag-check { color: var(--text-2); }
+.diag-source {
+    align-items: flex-start;
     color: var(--text-2);
-    margin-top: 6px;
-    padding-left: 10px;
-    border-left: 2px solid var(--line-2);
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 11px;
+    font-size: 12px;
+}
+.diag-book { flex: none; width: 16px; margin-top: 1px; }
+.diag-general { border-top-style: dashed; }
+.diag-general .diag-book { color: var(--warn); }
+.diag-empty { text-align: center; padding: 36px 5px; }
+.diag-empty h3 { font-size: 17px; font-weight: 600; }
+.diag-empty p { font-size: 14px; color: var(--text-2); margin: 6px 0 18px; }
+.diag-empty button { color: var(--acc); background: var(--acc-soft); padding: 12px 16px; border-radius: var(--r-ctl); }
+@media (max-width: 360px) {
+    .diag-tools, .diag-scroll { padding-inline: 12px; }
+    .diag-module { gap: 8px; padding: 12px 10px; }
+    .diag-shortcuts button { font-size: 12px; padding: 0 4px; }
 }
 
 .doc-row {
