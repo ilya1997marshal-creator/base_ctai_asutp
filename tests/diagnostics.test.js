@@ -1,9 +1,38 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {siemens_diag, reglab_diag} = require('../diagnostics-data.js');
-const {search} = require('../diagnostics.js');
+const {search, indicatorColor} = require('../diagnostics.js');
 const siemens = siemens_diag.modules;
 const reglab = reglab_diag.modules;
+
+test('Siemens badges follow the observed light even for informational and healthy states', () => {
+    for (const [query, color] of [
+        ['MSTR', 'yellow'], ['RACK0', 'yellow'], ['RY', 'yellow'], ['MAINT', 'yellow'],
+        ['CPU 417-5H RUN', 'green'], ['BUS1F', 'red'], ['FMR', null]
+    ]) {
+        const [entry] = search(siemens, query)[0].entries;
+        assert.equal(indicatorColor(entry.state), color, query);
+    }
+    assert.equal(indicatorColor('Мигает жёлтым'), 'yellow');
+    assert.equal(indicatorColor('Мигает желтым'), 'yellow');
+});
+
+test('the same REGLAB bus badge distinguishes two colors, single colors and darkness', () => {
+    const colors = new Map(search(reglab, 'B1')[0].entries.map(e => [e.state, indicatorColor(e.state)]));
+    assert.equal(colors.get('Горит красным'), 'red');
+    assert.equal(colors.get('Мигает красным'), 'red');
+    assert.equal(colors.get('Мигает зелёным и жёлтым'), 'green-yellow');
+    assert.equal(colors.get('Горит жёлтым'), 'yellow');
+    assert.equal(colors.get('Горит зелёным'), 'green');
+    assert.equal(colors.get('Не горит'), 'off');
+});
+
+test('a dark lamp in a mixed combination does not make the entire badge dark', () => {
+    assert.equal(indicatorColor('Все три не горят'), 'off');
+    assert.equal(indicatorColor('RUN мигает, ERR не горит'), null);
+    assert.equal(indicatorColor('ON горит, SF не горит, BF не горит'), null);
+    assert.equal(indicatorColor('Мигает быстро — 2 раза в секунду'), null);
+});
 
 test('SF keeps the module context; INTF on a CPU is distinct from INTF on a power supply', () => {
     const groups = search(siemens, 'sf');

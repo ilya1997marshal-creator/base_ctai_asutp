@@ -127,11 +127,24 @@ const Diagnostics = (() => {
         return button;
     }
 
+    // Цвет лампы не равен важности сообщения: жёлтый MSTR может быть штатным.
+    function indicatorColor(state) {
+        const terms = new Set(words(state));
+        if (terms.has('погашен') && !terms.has('горит') && !terms.has('мигает')) return 'off';
+        if (terms.has('красн')) return 'red';
+        if (terms.has('зелен')) return terms.has('желт') ? 'green-yellow' : 'green';
+        if (terms.has('желт')) return 'yellow';
+        return null;
+    }
+
     function card(module, entry, showModel) {
-        const details = el('details', `diag-entry diag-${entry.tone}`);
+        const details = el('details', 'diag-entry');
         const summary = el('summary', 'diag-summary');
         const label = el('span', 'diag-label');
-        label.append(el('span', 'diag-id', entry.code));
+        const badge = el('span', 'diag-id', entry.code);
+        const color = indicatorColor(entry.state);
+        if (color) badge.dataset.light = color;
+        label.append(badge);
         if (showModel) label.append(el('span', 'diag-model', module.name));
         const text = el('span', 'diag-text');
         text.append(label, el('span', 'diag-state', entry.state));
@@ -255,7 +268,7 @@ const Diagnostics = (() => {
         (matchMedia('(pointer: fine)').matches ? input : close).focus({preventScroll: true});
     }
 
-    return {search, open};
+    return {search, indicatorColor, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = Diagnostics;
