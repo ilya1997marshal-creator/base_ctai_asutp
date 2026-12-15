@@ -61,6 +61,19 @@ test('offline, HTTP errors, empty and structurally valid but wrong data keep the
     }
 });
 
+test('only the approved bytes can replace a directory, even if a JSON parser hides a conflicting block', async () => {
+    const text = release();
+    for (const body of [text + '\n', text.replace('"block":1', '"block":2,"block":1')]) {
+        let writes = 0;
+        const result = await getDirectory({
+            read: async () => legacy(), download: async () => new Response(body),
+            save: async () => writes++
+        });
+        assert.equal(writes, 0);
+        assert.ok(search(result.rows, 'old0').exact);
+    }
+});
+
 test('no initial connection can be retried and storage failure never promises offline access', async () => {
     const read = async () => undefined;
     const first = await getDirectory({read, download: async () => { throw Error('offline'); }});
@@ -74,6 +87,29 @@ test('no initial connection can be retried and storage failure never promises of
     assert.equal(result.rows.length, 4989);
     assert.equal(result.saved, false);
     assert.equal(result.issue, 'storage');
+});
+
+test('retry saves the displayed release after a quota failure even when offline', async () => {
+    let copy = legacy(), full = true, requests = 0;
+    const result = await getDirectory({
+        read: async () => copy,
+        download: async () => ++requests === 1 ? new Response(release()) : new Response('', {status: 503}),
+        save: async data => {
+            if (full) throw Error('quota');
+            copy = data;
+        }
+    });
+    assert.equal(result.saved, false);
+    const again = await result.retrySave();
+    assert.equal(again.saved, false);
+    assert.equal(again.rows, result.rows);
+    assert.equal(copy.rows.length, 4);
+    full = false;
+    const saved = await again.retrySave();
+    assert.equal(saved.saved, true);
+    assert.equal(saved.rows, result.rows);
+    assert.equal(prepare(copy).length, 4989);
+    assert.equal(requests, 1);
 });
 
 test('a corrupt local record is repaired automatically on the next online open', async () => {

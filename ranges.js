@@ -95,9 +95,7 @@ const KksDirectory = (() => {
         });
     }
 
-    async function isCurrent(data) {
-        // Тот же JSON из старого ручного импорта можно использовать без скачивания.
-        const bytes = new TextEncoder().encode(JSON.stringify(data));
+    async function isCurrent(bytes) {
         const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
         return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === revision;
     }
@@ -113,20 +111,24 @@ const KksDirectory = (() => {
         try {
             const response = await download(controller.signal);
             if (response.status !== 200 || response.redirected) throw new Error('network');
-            const text = await response.text();
-            if (!text || text.length > 4 * 1024 * 1024) throw new Error('size');
-            data = JSON.parse(text);
-            if (!await isCurrent(data)) throw new Error('revision');
+            const bytes = await response.arrayBuffer();
+            if (!bytes.byteLength || bytes.byteLength > 4 * 1024 * 1024) throw new Error('size');
+            if (!await isCurrent(bytes)) throw new Error('revision');
+            data = JSON.parse(new TextDecoder().decode(bytes));
             rows = prepare(data);
         } finally {
             clearTimeout(timeout);
         }
+        return saveRelease(data, rows, save);
+    }
+
+    async function saveRelease(data, rows, save) {
         try {
             await save(data);
             return {rows, saved: true};
         } catch {
-            // Например, при нехватке места можно искать в памяти текущей вкладки.
-            return {rows, saved: false, issue: 'storage'};
+            // Повторяем только запись показанной версии, даже если сеть уже пропала.
+            return {rows, saved: false, issue: 'storage', retrySave: () => saveRelease(data, rows, save)};
         }
     }
 
@@ -137,7 +139,8 @@ const KksDirectory = (() => {
             const data = await read();
             if (data) {
                 rows = prepare(data);
-                if (await isCurrent(data)) return {rows, saved: true};
+                // В IndexedDB с V123 хранится уже разобранный пакет, восстанавливаем компактный JSON.
+                if (await isCurrent(new TextEncoder().encode(JSON.stringify(data)))) return {rows, saved: true};
             }
         } catch { /* Нет доступа к БД или старая запись повреждена — пробуем получить пакет. */ }
         if (rows && onLocal) onLocal(rows);
@@ -375,12 +378,14 @@ const KksDirectory = (() => {
             else scroll.scrollTop = top;
         }
 
+        let retrySave;
         async function load() {
             retry.hidden = true;
             warn('');
             status.classList.remove('kks-saved');
-            status.textContent = rows ? 'Обновляем справочник…' : 'Загружаем справочник…';
-            const result = await getDirectory({
+            status.textContent = retrySave ? 'Сохраняем на устройстве…' :
+                rows ? 'Обновляем справочник…' : 'Загружаем справочник…';
+            const result = retrySave ? await retrySave() : await getDirectory({
                 onLocal(records) {
                     if (!panel.isConnected) return;
                     if (!rows) display(records);
@@ -388,9 +393,10 @@ const KksDirectory = (() => {
                 }
             });
             if (!panel.isConnected) return;
+            retrySave = result.retrySave;
             if (result.rows.length && (!rows || result.issue !== 'download')) display(result.rows);
             if (result.issue === 'download') {
-                status.textContent = rows ? 'Сохранённая версия' : '';
+                status.textContent = result.saved ? 'Сохранённая версия' : '';
                 warn(rows ? 'Не удалось обновить справочник. Показаны прежние данные.' :
                     'Не удалось загрузить справочник. Проверьте интернет и повторите попытку.');
             } else if (!result.saved) {

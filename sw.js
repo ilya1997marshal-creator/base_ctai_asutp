@@ -27,6 +27,7 @@ const CORE = [
   './manifest.json',
   './apple-touch-icon.png'
 ];
+const CORE_URLS = new Set(CORE.map(path => new URL(path, self.registration.scope).href));
 
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Unbounded:wght@400;600&display=swap';
 
@@ -71,15 +72,9 @@ self.addEventListener('fetch', event => {
       const appPage = url.pathname === new URL(base).pathname ||
         url.pathname === new URL(OFFLINE_PAGE, base).pathname;
       const fresh = await fetch(req).catch(() => null);
-      if (fresh && fresh.ok) {
-        // Не подменять сохранённое приложение документом или страницей ошибки.
-        if (appPage && !fresh.redirected && fresh.status === 200 &&
-            fresh.headers.get('content-type')?.includes('text/html')) {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(OFFLINE_PAGE, fresh.clone()).catch(() => {});
-        }
-        return fresh;
-      }
+      // Новая страница может ссылаться на скрипты, которые ещё не скачались.
+      // Сохранённая оболочка сменяется целиком только при успешном install.
+      if (fresh && fresh.ok) return fresh;
       const cache = await caches.open(CACHE_NAME);
       if (!appPage) return (await cache.match(req)) || fresh || Response.error();
       return (await cache.match(OFFLINE_PAGE)) || (await cache.match('./')) ||
@@ -92,6 +87,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(req);
+    if (cached && CORE_URLS.has(req.url)) return cached;
 
     const network = fetch(req).then(res => {
       if (res && (res.ok || res.type === 'opaque')) {

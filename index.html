@@ -751,6 +751,22 @@
 <script src="questions-fire.js"></script>
 <script src="questions-labor.js"></script>
 <script src="ranges.js?v=V125"></script>
+<script>
+    // V123 могла сохранить новую страницу раньше скриптов. Пока нет сети,
+    // открываем прежнюю базу скриптом, который уже есть в её кэше.
+    if (typeof KksDirectory === 'undefined') {
+        const fallback = document.createElement('script');
+        fallback.src = 'ranges.js';
+        fallback.onload = () => {
+            if (KksDirectory.getDirectory) return;
+            const intro = document.getElementById('kks-template').content.querySelector('.kks-intro');
+            intro.querySelector('p').textContent = 'Чтобы завершить обновление, подключитесь к интернету и снова откройте приложение.';
+            // Старый скрипт обращается к элементам импорта даже при чтении из IndexedDB.
+            intro.insertAdjacentHTML('beforeend', '<div hidden><span class="kks-file"><span></span><input type="file" disabled></span></div>');
+        };
+        document.head.append(fallback);
+    }
+</script>
 <script src="diagnostics-data.js"></script>
 <script src="diagnostics.js"></script>
 <script src="app.js"></script>
