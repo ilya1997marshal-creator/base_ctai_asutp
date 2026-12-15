@@ -4,7 +4,8 @@ const Diagnostics = (() => {
             .replace(/в(?=[12](?!\d))/g, 'b')
             .replace(/(\d),(\d)/g, '$1.$2')
             .replace(/\bdc\s*(5|24)\s*v\b/g, 'dc$1v')
-            .replace(/(\d)\s*гц/g, '$1гц')
+            .replace(/(\d)\s*(?:гц|hz)/g, '$1гц')
+            .replace(/редко/g, 'медленно').replace(/часто(?![а-я])/g, 'быстро')
             .replace(/не\s+(?:горит|горят|светится|светятся)/g, 'погашен')
             .replace(/горит|горят|светится|светятся/g, 'горит')
             .replace(/(?:мига|морга)(?:ет|ют|ние)/g, 'мигает')
@@ -48,6 +49,7 @@ const Diagnostics = (() => {
                 const state = words(entry.state);
                 const detail = words(`${entry.meaning} ${entry.check}`);
                 return remaining.every(term => {
+                    if (term.endsWith('гц')) return term === `${entry.hz}гц`;
                     if (codes.has(term)) return identifiers.includes(term) || state.includes(term);
                     if (identifiers.some(label => label.startsWith(term))) return true;
                     if (state.includes(term)) return true;

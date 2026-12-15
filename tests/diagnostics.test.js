@@ -42,8 +42,25 @@ test('the same bus LED steady or flashing red leads to different checks', () => 
     assert.match(flash[0].entries[0].meaning, /конфигурац/);
     assert.match(steady[0].meaning, /связь|связи/i);
     assert.notEqual(flash[0].entries[0].check, steady[0].check);
-    assert.deepEqual(search(siemens, 'REDF 0,5 Гц')[0].entries.map(e => e.state), ['Мигает · 0,5 Гц']);
-    assert.deepEqual(search(siemens, 'REDF 2 Гц')[0].entries.map(e => e.state), ['Мигает · 2 Гц']);
+});
+
+test('blink rates read as flashes per second and remain searchable by manual frequency', () => {
+    for (const [modules, code, hz, speed, rhythm] of [
+        [siemens, 'REDF', '0,5', 'медленно', '1 раз в 2 секунды'],
+        [siemens, 'REDF', '2', 'быстро', '2 раза в секунду'],
+        [reglab, 'RDD', '1', 'медленно', '1 раз в секунду'],
+        [reglab, 'RDD', '5', 'быстро', '5 раз в секунду'],
+        [reglab, 'PF', '1', 'медленно', '1 раз в секунду']
+    ]) {
+        const byRate = search(modules, `${code} ${hz} Гц`).flatMap(g => g.entries);
+        assert.equal(byRate.length, 1);
+        assert.ok(byRate[0].state.includes(rhythm), byRate[0].state);
+        assert.doesNotMatch(byRate[0].state, /гц|hz/i);
+        for (const query of [`${code} ${speed} мигает`, `${code} ${rhythm}`]) {
+            assert.deepEqual(search(modules, query).flatMap(g => g.entries), byRate, query);
+        }
+    }
+    assert.match(search(siemens, 'REDF 0.5Hz')[0].entries[0].meaning, /связ/);
 });
 
 test('power indicators distinguish absence from presence and FMR is a button', () => {
