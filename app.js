@@ -781,6 +781,16 @@ function openBlockModal(key) {
     title.textContent = mData.title;
     list.innerHTML = '';
 
+    if (key === 'block_1') {
+        const modal = document.getElementById('block-modal');
+        title.textContent = 'ЭБ 1 · Диапазоны и уставки';
+        modal.classList.add('kks-open');
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        KksDirectory.open(list);
+        return;
+    }
+
     if (key === 'siemens_diag') {
         list.innerHTML = `
             <div style="padding-bottom:12px">
@@ -904,6 +914,11 @@ function filterDiag(val) {
 function closeBlockModal() {
     const modal = document.getElementById('block-modal');
     modal.classList.add('hidden');
+    if (modal.classList.contains('kks-open')) {
+        modal.classList.remove('kks-open');
+        document.getElementById('instructions-list').replaceChildren();
+        document.querySelector('.kks-link').closest('button').focus({preventScroll: true});
+    }
     document.body.style.overflow = '';
 }
 
@@ -921,6 +936,22 @@ function openCalc4_20mA() {
     document.getElementById('converter-screen').classList.add('hidden');
     document.getElementById('s7calc-screen').classList.add('hidden');
     updateUnitSelect();
+    sigRecalc('raw');
+}
+
+function openProjectScale(range) {
+    closeBlockModal();
+    switchTab(3);
+    openCalc4_20mA();
+    sigEl('sig-type').value = '4-20';
+    const category = Object.keys(UNIT_PRESETS).find(k => UNIT_PRESETS[k].units.includes(range.unit));
+    sigEl('calc-unit-type').value = category || 'custom';
+    updateUnitSelect();
+    const units = sigEl('calc-unit-select');
+    if (!category) units.add(new Option(range.unit, range.unit));
+    units.value = range.unit;
+    sigEl('calc-min-val').value = range.min;
+    sigEl('calc-max-val').value = range.max;
     sigRecalc('raw');
 }
 

@@ -71,7 +71,7 @@
         <div class="grid-2">
             <button onclick="openBlockModal('block_1')" class="tile-btn">
                 <span class="row-num">01</span>
-                <span class="tile-title">Энергоблок 1</span>
+                <span class="tile-title">Энергоблок 1<small class="kks-link">Поиск по KKS</small></span>
             </button>
             <button onclick="openBlockModal('block_2')" class="tile-btn">
                 <span class="row-num">02</span>
@@ -548,7 +548,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V121</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V122</span></div>
     </section>
 </main>
 
@@ -598,6 +598,44 @@
         <div id="instructions-list" class="sheet-body"></div>
     </div>
 </div>
+
+<template id="kks-template">
+    <div class="kks-panel">
+        <div class="kks-tools" hidden>
+            <div class="kks-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5" stroke-linecap="round"/>
+                </svg>
+                <input type="search" class="input" placeholder="KKS или название сигнала" aria-label="KKS или название сигнала"
+                       enterkeyhint="search" autocorrect="off" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100">
+                <button class="kks-clear" aria-label="Очистить поиск" hidden>×</button>
+            </div>
+            <div class="kks-filters" aria-label="Разделы"></div>
+        </div>
+        <div class="kks-scroll">
+            <div class="kks-intro">
+                <div class="kks-symbol" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="5" y="6" width="32" height="34" rx="4"/>
+                        <path d="M5 15h32M15 15v25M5 24h15M5 32h10"/>
+                        <circle cx="32" cy="31" r="9" fill="var(--surface)"/><path d="m39 38 6 6"/>
+                    </svg>
+                </div>
+                <h3>Поиск по KKS</h3>
+                <p>Один раз выберите файл <b>block1-ranges.json</b> на этом устройстве. После импорта все четыре ведомости будут доступны без интернета.</p>
+            </div>
+            <div class="kks-results"></div>
+        </div>
+        <p class="kks-error" role="alert" hidden></p>
+        <div class="kks-storage">
+            <span class="kks-state" role="status">Открываем справочник…</span>
+            <label class="kks-file" hidden>
+                <span>Выбрать справочник</span>
+                <input type="file" accept=".json,application/json">
+            </label>
+        </div>
+    </div>
+</template>
 
 <!-- Инструкция по установке -->
 <div id="install-modal" class="modal hidden" onclick="if(event.target===this) closeInstallModal()">
@@ -677,6 +715,7 @@
 <script src="questions.js"></script>
 <script src="questions-fire.js"></script>
 <script src="questions-labor.js"></script>
+<script src="ranges.js"></script>
 <script src="app.js"></script>
 <script src="dock.js"></script>
 <script src="hero.js"></script>

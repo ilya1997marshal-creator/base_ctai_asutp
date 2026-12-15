@@ -64,7 +64,279 @@ const KksDirectory = (() => {
         return Number.isFinite(min) && Number.isFinite(max) && min < max ? {min, max, unit: row.unit} : null;
     }
 
-    return {prepare, search, scale};
+    // IndexedDB не очищается при смене версии кэша service worker.
+    // Заменяем пакет одной транзакцией, а интерфейс — только после её завершения.
+    function storage(data) {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open('ctai-kks', 1);
+            request.onupgradeneeded = () => request.result.createObjectStore('directories');
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const db = request.result;
+                try {
+                    const tx = db.transaction('directories', data ? 'readwrite' : 'readonly');
+                    const store = tx.objectStore('directories');
+                    const op = data ? store.put(data, 1) : store.get(1);
+                    tx.oncomplete = () => resolve(op.result);
+                    tx.onabort = () => reject(tx.error);
+                } catch (err) {
+                    reject(err);
+                } finally {
+                    db.close();
+                }
+            };
+        });
+    }
+
+    function el(tag, cls, text) {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function button(cls, label, action) {
+        const node = el('button', cls, label);
+        node.type = 'button';
+        node.onclick = action;
+        return node;
+    }
+
+    function readings(labels, values) {
+        const grid = el('dl', 'kks-readings');
+        labels.forEach((label, i) => {
+            const cell = el('div', '');
+            cell.append(el('dt', '', label), el('dd', values[i] === '' ? 'kks-blank' : '', values[i] || '—'));
+            grid.append(cell);
+        });
+        return grid;
+    }
+
+    function card(row) {
+        const panel = el('article', 'kks-card card');
+        const top = el('div', 'kks-line');
+        top.append(el('span', 'kks-section', row.source.section),
+            el('span', 'kks-meta', [row.type, row.kind].filter(Boolean).join(' · ')));
+        const units = row.unit ? ` · ${row.unit}` : '';
+        panel.append(top, el('h3', 'kks-code', row.kks), el('p', 'kks-name', row.title),
+            el('h5', '', 'Диапазон и номинал' + units),
+            readings(['Min', 'Max', 'Номинал'], [row.min, row.max, row.nominal]),
+            el('h5', '', 'Проектные уставки' + units),
+            readings(['L3/L2', 'L1', 'H1', 'H2/H3'], row.limits));
+        if (row.note) panel.append(el('p', 'kks-note', row.note));
+        if ([row.min, row.max, row.nominal, ...row.limits, row.unit].some(v => v.includes('*'))) {
+            panel.append(el('p', 'kks-star-note', '* Значение определяется при ПНР.'));
+        }
+        const ref = el('div', 'kks-ref');
+        ref.append(el('div', '', row.source.name),
+            el('div', '', `Стр. ${row.page} · строка № ${row.number}`));
+        panel.append(ref);
+        const range = scale(row);
+        if (range) panel.append(button('btn kks-calc', 'В калькулятор сигналов', () => openProjectScale(range)));
+        return panel;
+    }
+
+    function savedCodes(key) {
+        try {
+            const codes = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(codes)) return codes.filter(c => typeof c === 'string');
+        } catch { /* Поиск доступен и без истории. */ }
+        return [];
+    }
+
+    async function open(list) {
+        list.append(document.getElementById('kks-template').content.cloneNode(true));
+        const panel = list.querySelector('.kks-panel');
+        const find = selector => panel.querySelector(selector);
+        const input = find('input[type=search]');
+        const file = find('input[type=file]');
+        const results = find('.kks-results');
+        const filters = find('.kks-filters');
+        const status = find('.kks-state');
+        const error = find('.kks-error');
+        const scroll = find('.kks-scroll');
+        const favorites = savedCodes('ctai_kks_favorites');
+        let recent = savedCodes('ctai_kks_recent');
+        let rows, section = '', offset = 0, previous;
+        const pageSize = 30;
+
+        function warn(text) {
+            error.textContent = text;
+            error.hidden = !text;
+        }
+
+        function remember(key, codes) {
+            try { localStorage.setItem(key, JSON.stringify(codes)); }
+            catch { warn('Не удалось сохранить историю или избранное на устройстве.'); }
+        }
+
+        function showCode(code) {
+            previous = {query: input.value, section, offset, top: scroll.scrollTop};
+            input.value = code;
+            offset = 0;
+            input.blur();
+            render();
+        }
+
+        function goBack() {
+            const state = previous;
+            previous = null;
+            input.value = state.query;
+            section = state.section;
+            offset = state.offset;
+            render();
+            scroll.scrollTop = state.top;
+        }
+
+        function shortcuts(label, codes) {
+            if (!codes.length) return;
+            const strip = el('div', 'kks-shortcuts');
+            for (const code of codes) strip.append(button('chip-btn', code, () => showCode(code)));
+            results.append(el('div', 'kks-meta', label), strip);
+        }
+
+        function renderExact(hits) {
+            const code = hits[0].kks;
+            recent = [code, ...recent.filter(c => c !== code)].slice(0, 6);
+            remember('ctai_kks_recent', recent);
+            const head = el('div', 'kks-line');
+            const fav = button('kks-fav', '', () => {
+                const i = favorites.indexOf(code);
+                if (i < 0) favorites.unshift(code);
+                else favorites.splice(i, 1);
+                remember('ctai_kks_favorites', favorites);
+                syncFav();
+            });
+            function syncFav() {
+                const on = favorites.includes(code);
+                fav.textContent = on ? '★ В избранном' : '☆ В избранное';
+                fav.setAttribute('aria-pressed', String(on));
+            }
+            syncFav();
+            head.append(previous ? button('kks-back', '‹ К результатам', goBack) :
+                el('span', 'kks-meta', 'Совпадение по KKS'), fav);
+            results.append(head);
+            if (hits.length > 1) results.append(el('p', 'kks-multiple',
+                `Строк с этим KKS: ${hits.length}. Сверьте раздел и источник каждой записи.`));
+            results.append(el('p', 'kks-hint', 'По проекту · при ПНР значения могли уточняться. Прочерк «—» означает пустую ячейку.'));
+        }
+
+        function render() {
+            const query = input.value.trim();
+            const {exact, hits} = search(rows, query, section);
+            find('.kks-clear').hidden = !input.value;
+            filters.hidden = exact;
+            for (const chip of filters.children) {
+                const selected = chip.dataset.section === section;
+                chip.classList.toggle('on', selected);
+                chip.setAttribute('aria-pressed', String(selected));
+            }
+            results.replaceChildren();
+            scroll.scrollTop = 0;
+            if (exact) {
+                renderExact(hits);
+            } else {
+                if (!query && !section && offset === 0) {
+                    shortcuts('Избранное', favorites);
+                    shortcuts('Недавно открывали', recent.filter(c => !favorites.includes(c)));
+                }
+                const label = hits.length ? `Строки ${offset + 1}–${Math.min(offset + pageSize, hits.length)} из ${hits.length}`
+                    : 'Ничего не найдено. Проверьте код или измените фильтр.';
+                results.append(el('div', 'kks-meta kks-count', label));
+            }
+            for (const row of hits.slice(offset, offset + pageSize)) {
+                if (exact) {
+                    results.append(card(row));
+                } else {
+                    const item = button('kks-item', '', () => showCode(row.kks));
+                    const top = el('div', 'kks-line');
+                    top.append(el('span', 'kks-code', row.kks), el('span', 'kks-section', row.source.section));
+                    item.append(top, el('span', 'kks-item-name', row.title));
+                    results.append(item);
+                }
+            }
+            if (hits.length > pageSize) {
+                const pager = el('div', 'btn-row');
+                const prev = button('btn', 'Назад', () => { offset -= pageSize; render(); });
+                const next = button('btn', 'Далее', () => { offset += pageSize; render(); });
+                prev.disabled = !offset;
+                next.disabled = offset + pageSize >= hits.length;
+                pager.append(prev, next);
+                results.append(pager);
+            }
+        }
+
+        function refresh() {
+            previous = null;
+            offset = 0;
+            render();
+        }
+        input.oninput = refresh;
+        input.onkeydown = event => {
+            if (event.key === 'Enter') input.blur();
+        };
+        panel.onkeydown = event => {
+            if (event.key === 'Escape' && !input.value) closeBlockModal();
+        };
+        find('.kks-clear').onclick = () => {
+            input.value = section = '';
+            refresh();
+            input.focus();
+        };
+        for (const value of ['', 'КА-1', 'ТА-1', 'ОБС-1', 'ЭЧ']) {
+            const chip = button('chip-btn', value || 'Все', () => {
+                section = value;
+                refresh();
+            });
+            chip.dataset.section = value;
+            filters.append(chip);
+        }
+
+        function display(records) {
+            rows = records;
+            panel.classList.add('kks-ready');
+            find('.kks-intro').hidden = true;
+            find('.kks-tools').hidden = false;
+            find('.kks-file span').textContent = 'Заменить файл';
+            status.textContent = `На устройстве · ${rows.length.toLocaleString('ru-RU')} строк`;
+            section = '';
+            refresh();
+            if (panel.isConnected) input.focus({preventScroll: true});
+        }
+
+        file.onchange = async () => {
+            const selected = file.files[0];
+            if (!selected) return;
+            file.disabled = true;
+            warn('');
+            let data, records;
+            try {
+                if (selected.size > 4 * 1024 * 1024) throw new Error('size');
+                data = JSON.parse(await selected.text());
+                records = prepare(data);
+                await storage(data);
+                display(records);
+            } catch {
+                const reason = records ? 'Не удалось сохранить справочник. Проверьте свободное место.' :
+                    'Файл не подходит. Выберите полный справочник ЭБ1 в формате JSON.';
+                warn(reason + (rows ? ' Прежние данные сохранены.' : ''));
+            } finally {
+                file.value = '';
+                file.disabled = false;
+            }
+        };
+        try {
+            const data = await storage();
+            status.textContent = '';
+            if (data) display(prepare(data));
+        } catch {
+            status.textContent = '';
+            warn('Не удалось открыть локальную базу. Проверьте доступ к хранилищу и выберите файл заново.');
+        }
+        find('.kks-file').hidden = false;
+    }
+
+    return {prepare, search, scale, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = KksDirectory;

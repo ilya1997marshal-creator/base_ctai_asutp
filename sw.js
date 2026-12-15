@@ -5,7 +5,7 @@
  * отдаётся сохранённая копия страницы.
  */
 
-const CACHE_NAME = 'ctai-base-v42';
+const CACHE_NAME = 'ctai-base-v43';
 const OFFLINE_PAGE = './index.html';
 
 const CORE = [
@@ -13,6 +13,7 @@ const CORE = [
   './index.html',
   './styles.css',
   './app.js',
+  './ranges.js',
   './dock.js',
   './hero.js',
   './data.js',
@@ -31,7 +32,8 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     // локальные файлы обязательны: если хоть один не сохранится, офлайн будет дырявым
-    await cache.addAll(CORE);
+    // Новая версия должна получить свежие файлы, даже если HTTP-кэш ещё хранит старые.
+    await cache.addAll(CORE.map(path => new Request(path, { cache: 'reload' })));
     // шрифты необязательны — их отсутствие не должно ломать установку
     try {
       const res = await fetch(FONT_CSS, { cache: 'no-cache' });
