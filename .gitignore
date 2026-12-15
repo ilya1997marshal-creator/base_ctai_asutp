@@ -1,0 +1,3 @@
+# Private, locally generated offline directories
+block1-ranges*.json
+__pycache__/

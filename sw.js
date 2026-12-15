@@ -5,7 +5,7 @@
  * отдаётся сохранённая копия страницы.
  */
 
-const CACHE_NAME = 'ctai-base-v42';
+const CACHE_NAME = 'ctai-base-v44';
 const OFFLINE_PAGE = './index.html';
 
 const CORE = [
@@ -13,6 +13,7 @@ const CORE = [
   './index.html',
   './styles.css',
   './app.js',
+  './ranges.js',
   './dock.js',
   './hero.js',
   './data.js',
@@ -31,7 +32,8 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     // локальные файлы обязательны: если хоть один не сохранится, офлайн будет дырявым
-    await cache.addAll(CORE);
+    // Новая версия должна получить свежие файлы, даже если HTTP-кэш ещё хранит старые.
+    await cache.addAll(CORE.map(path => new Request(path, { cache: 'reload' })));
     // шрифты необязательны — их отсутствие не должно ломать установку
     try {
       const res = await fetch(FONT_CSS, { cache: 'no-cache' });
@@ -61,18 +63,23 @@ self.addEventListener('fetch', event => {
   // переходы по адресу: сначала сеть, иначе сохранённая страница
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(OFFLINE_PAGE, fresh.clone());
+      const base = self.registration.scope;
+      const appPage = url.pathname === new URL(base).pathname ||
+        url.pathname === new URL(OFFLINE_PAGE, base).pathname;
+      const fresh = await fetch(req).catch(() => null);
+      if (fresh && fresh.ok) {
+        // Не подменять сохранённое приложение документом или страницей ошибки.
+        if (appPage && !fresh.redirected && fresh.status === 200 &&
+            fresh.headers.get('content-type')?.includes('text/html')) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(OFFLINE_PAGE, fresh.clone()).catch(() => {});
+        }
         return fresh;
-      } catch (err) {
-        const cache = await caches.open(CACHE_NAME);
-        return (await cache.match(req)) ||
-          (await cache.match(OFFLINE_PAGE)) ||
-          (await cache.match('./')) ||
-          Response.error();
       }
+      const cache = await caches.open(CACHE_NAME);
+      if (!appPage) return (await cache.match(req)) || fresh || Response.error();
+      return (await cache.match(OFFLINE_PAGE)) || (await cache.match('./')) ||
+        fresh || Response.error();
     })());
     return;
   }
