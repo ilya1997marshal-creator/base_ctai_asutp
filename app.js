@@ -935,7 +935,8 @@ function openCalc4_20mA() {
     document.getElementById('calc-4-20ma-screen').classList.remove('hidden');
     document.getElementById('converter-screen').classList.add('hidden');
     document.getElementById('s7calc-screen').classList.add('hidden');
-    updateUnitSelect();
+    // При повторном открытии сохраняем единицу из карточки, включая нестандартную.
+    if (!sigEl('calc-unit-select').options.length) updateUnitSelect();
     sigRecalc('raw');
 }
 
@@ -944,7 +945,8 @@ function openProjectScale(range) {
     switchTab(3);
     openCalc4_20mA();
     sigEl('sig-type').value = '4-20';
-    const category = Object.keys(UNIT_PRESETS).find(k => UNIT_PRESETS[k].units.includes(range.unit));
+    const matches = Object.keys(UNIT_PRESETS).filter(k => UNIT_PRESETS[k].units.includes(range.unit));
+    const category = matches.length === 1 ? matches[0] : null;
     sigEl('calc-unit-type').value = category || 'custom';
     updateUnitSelect();
     const units = sigEl('calc-unit-select');

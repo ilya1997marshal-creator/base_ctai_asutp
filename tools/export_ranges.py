@@ -46,6 +46,15 @@ def read_cells(words, cuts, edges):
     for x0, y0, x1, y1, word, *_ in words:
         x, y = (x0 + x1) / 2, (y0 + y1) / 2
         if 54 < x < 1170 and edges[0] < y < edges[-1]:
+            # PyMuPDF can turn adjacent numbers into a single token. A glyph
+            # may overhang its box slightly; reject crossings beyond one point.
+            cut = bisect_right(cuts, x0 + 1)
+            if cut < len(cuts) and cuts[cut] < x1 - 1:
+                # The only merged cells in these sheets span L3/L2 and L1.
+                if len(cuts) != 18 or cut != 10 or word not in ("Уставки", "плавающие"):
+                    raise ValueError(f"Текст пересекает границу столбцов {cut + 1} и {cut + 2}")
+                grid[bisect_right(edges, y) - 1][cut].append((y, x, word))
+                continue
             grid[bisect_right(edges, y) - 1][bisect_right(cuts, x)].append((y, x, word))
     return [[cell_text(c) for c in row] for row in grid]
 

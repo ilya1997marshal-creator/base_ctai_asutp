@@ -63,18 +63,23 @@ self.addEventListener('fetch', event => {
   // переходы по адресу: сначала сеть, иначе сохранённая страница
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(OFFLINE_PAGE, fresh.clone());
+      const base = self.registration.scope;
+      const appPage = url.pathname === new URL(base).pathname ||
+        url.pathname === new URL(OFFLINE_PAGE, base).pathname;
+      const fresh = await fetch(req).catch(() => null);
+      if (fresh && fresh.ok) {
+        // Не подменять сохранённое приложение документом или страницей ошибки.
+        if (appPage && !fresh.redirected && fresh.status === 200 &&
+            fresh.headers.get('content-type')?.includes('text/html')) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(OFFLINE_PAGE, fresh.clone()).catch(() => {});
+        }
         return fresh;
-      } catch (err) {
-        const cache = await caches.open(CACHE_NAME);
-        return (await cache.match(req)) ||
-          (await cache.match(OFFLINE_PAGE)) ||
-          (await cache.match('./')) ||
-          Response.error();
       }
+      const cache = await caches.open(CACHE_NAME);
+      if (!appPage) return (await cache.match(req)) || fresh || Response.error();
+      return (await cache.match(OFFLINE_PAGE)) || (await cache.match('./')) ||
+        fresh || Response.error();
     })());
     return;
   }

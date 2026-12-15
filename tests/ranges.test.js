@@ -50,6 +50,22 @@ test('incomplete or inconsistent replacements cannot become a directory', () => 
     }
 });
 
+test('a copied row invalidates replacement but two codes with the same printed number are valid', () => {
+    const data = fixture();
+    data.sources[0].count++;
+    const second = [...data.rows[0]];
+    second[3] = 'OTHER2';
+    data.rows.push(second);
+    assert.equal(prepare(data).length, 5);
+    data.rows[4] = [...data.rows[0]];
+    assert.throws(() => prepare(data));
+});
+
+test('missing or placeholder units cannot propagate to the calculator', () => {
+    const row = prepare(fixture())[0];
+    for (const unit of ['—', '–', '  ', ' -- ']) assert.equal(scale({...row, unit}), null);
+});
+
 test('calculator accepts explicit linear scales only, with signed and comma decimals', () => {
     const row = prepare(fixture())[0];
     assert.deepEqual(scale(row), {min: -10.5, max: 20, unit: '°C'});

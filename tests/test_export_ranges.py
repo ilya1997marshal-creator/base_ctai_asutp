@@ -1,9 +1,24 @@
 import unittest
 
+import pymupdf
+
 from tools.export_ranges import project, read_cells
 
 
 class DirectoryTest(unittest.TestCase):
+    def test_numeric_token_across_columns_is_not_silently_assigned(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page()
+            page.insert_text((100, 25), "0", fontsize=10)
+            page.insert_text((106, 25), "100", fontsize=10)
+            words = page.get_text("words")
+            try:
+                values = read_cells(words, [105.8], [5, 30])
+            except ValueError as error:
+                self.assertIn("границ", str(error))
+            else:
+                self.assertEqual(values, [["0", "100"]])
+
     def test_projection(self):
         # Layouts differ on both sides of the four limit columns.
         start = ["7", "DEMO1234", "Test", "AI"]

@@ -21,6 +21,7 @@ const KksDirectory = (() => {
             return s.count;
         });
 
+        const seen = new Set();
         const result = rows.map(cells => {
             check(Array.isArray(cells) && cells.length === 16 &&
                 cells.slice(2).every(v => typeof v === 'string' && v.length <= 1024));
@@ -29,6 +30,10 @@ const KksDirectory = (() => {
             check(Number.isInteger(id) && source && Number.isInteger(page) && page > 0 && page <= source.pages);
             check(/^\d+$/.test(number) && /^[A-ZА-Я0-9_]+$/i.test(kks) && keyOf(kks) && name.trim());
             check(type === 'AI' || type === 'DI');
+            // В ведомости бывают разные KKS под одним печатным номером.
+            const identity = `${id}:${page}:${number}:${kks}`;
+            check(!seen.has(identity));
+            seen.add(identity);
             counts[id]--;
             return {source, page, number, kks, name, type, kind, unit, min, max, nominal,
                 limits: [l3, l1, h1, h3], note, key: keyOf(kks), title: titleOf(name), queryName: nameOf(name)};
@@ -57,7 +62,7 @@ const KksDirectory = (() => {
     function scale(row) {
         // Не переносим условные пределы, дискретные входы и неизвестный тип преобразования.
         if (row.type !== 'AI' || !/^4-20(?:мА|mA)$/i.test(row.kind) ||
-            !row.unit || /^(?:-+)$|[*\n]/.test(row.unit)) return null;
+            !row.unit || /^[\s—–−-]+$|[*\r\n]/.test(row.unit)) return null;
         const values = [row.min, row.max];
         if (!values.every(s => /^[+-]?\d+(?:[.,]\d+)?$/.test(s))) return null;
         const [min, max] = values.map(s => Number(s.replace(',', '.')));
@@ -104,8 +109,15 @@ const KksDirectory = (() => {
 
     function readings(labels, values) {
         const grid = el('dl', 'kks-readings');
+        // В двух строках ОБС-1 подпись занимает обе графы нижних уставок.
+        const sharedLow = labels[0] === 'L3/L2' && /^Уставки\s+плавающие$/i.test(values[0]) && !values[1];
         labels.forEach((label, i) => {
+            if (sharedLow && i === 1) return;
             const cell = el('div', '');
+            if (sharedLow && i === 0) {
+                cell.style.gridColumn = 'span 2';
+                label += ' · ' + labels[1];
+            }
             cell.append(el('dt', '', label), el('dd', values[i] === '' ? 'kks-blank' : '', values[i] || '—'));
             grid.append(cell);
         });
