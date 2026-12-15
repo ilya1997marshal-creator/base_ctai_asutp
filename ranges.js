@@ -1,5 +1,7 @@
-// ЭБ1: в скрипте только логика. Пакет с проектными данными выбирают на устройстве.
+// ЭБ1: контрольная сумма компактного directories/eb1.json — версия справочника.
+// При обновлении пакета меняем её вместе с версией приложения и кэша.
 const KksDirectory = (() => {
+    const revision = '212c2dc60871f63c9182f3e0148dd2da753f5c968a73ca71278c651e838ddfaa';
     const similar = {А:'A', В:'B', С:'C', Е:'E', Н:'H', К:'K', М:'M', О:'O', Р:'P', Т:'T', Х:'X', У:'Y'};
     const keyOf = s => s.toUpperCase().replace(/[\s_‐‑–—-]+/g, '')
         .replace(/[АВСЕНКМОРТХУ]/g, c => similar[c]);
@@ -91,6 +93,61 @@ const KksDirectory = (() => {
                 }
             };
         });
+    }
+
+    async function isCurrent(data) {
+        // Тот же JSON из старого ручного импорта можно использовать без скачивания.
+        const bytes = new TextEncoder().encode(JSON.stringify(data));
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === revision;
+    }
+
+    function fetchRelease(signal) {
+        return fetch(`./directories/eb1.json?v=${revision}`, {signal, cache: 'no-store'});
+    }
+
+    async function install(download, save) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        let data, rows;
+        try {
+            const response = await download(controller.signal);
+            if (response.status !== 200 || response.redirected) throw new Error('network');
+            const text = await response.text();
+            if (!text || text.length > 4 * 1024 * 1024) throw new Error('size');
+            data = JSON.parse(text);
+            if (!await isCurrent(data)) throw new Error('revision');
+            rows = prepare(data);
+        } finally {
+            clearTimeout(timeout);
+        }
+        try {
+            await save(data);
+            return {rows, saved: true};
+        } catch {
+            // Например, при нехватке места можно искать в памяти текущей вкладки.
+            return {rows, saved: false, issue: 'storage'};
+        }
+    }
+
+    let update;
+    async function getDirectory({read = storage, save = storage, download = fetchRelease, onLocal} = {}) {
+        let rows;
+        try {
+            const data = await read();
+            if (data) {
+                rows = prepare(data);
+                if (await isCurrent(data)) return {rows, saved: true};
+            }
+        } catch { /* Нет доступа к БД или старая запись повреждена — пробуем получить пакет. */ }
+        if (rows && onLocal) onLocal(rows);
+        try {
+            // Два быстрых открытия одного раздела делят один запрос и одну запись.
+            if (!update) update = install(download, save).finally(() => { update = null; });
+            return await update;
+        } catch {
+            return {rows: rows || [], saved: !!rows, issue: 'download'};
+        }
     }
 
     function el(tag, cls, text) {
@@ -348,7 +405,7 @@ const KksDirectory = (() => {
         find('.kks-file').hidden = false;
     }
 
-    return {prepare, search, scale, open};
+    return {prepare, search, scale, getDirectory, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = KksDirectory;

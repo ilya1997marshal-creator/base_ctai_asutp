@@ -61,6 +61,8 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  // Справочник проверяется и хранится в IndexedDB. Не отдаём его старую копию из кэша PWA.
+  if (req.cache === 'no-store' && url.pathname === new URL('./directories/eb1.json', self.registration.scope).pathname) return;
 
   // переходы по адресу: сначала сеть, иначе сохранённая страница
   if (req.mode === 'navigate') {
