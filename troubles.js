@@ -6,6 +6,7 @@
 const troublesData = [
     {
         id: 'plc-stop',
+        block: 0,
         title: 'ПЛК S7-300/400 встал в STOP',
         summary: 'Индикатор STOP быстро мигает, резервный CPU работает',
         tags: 'плк s7 300 400 cpu stop ран run резерв mres сброс памяти redf mstr синхронизация мигает',
@@ -21,6 +22,7 @@ const troublesData = [
     },
     {
         id: 'rk-vd',
+        block: 6,
         title: 'РК ВД: задание 100 %, а положение 0 %',
         summary: 'АРМ ТГ-6, регулирующий клапан высокого давления не отрабатывает',
         tags: 'рк вд регулирующий клапан пч автоматический режим экран тг-6 тг6 арм',
@@ -35,6 +37,7 @@ const troublesData = [
     },
     {
         id: 'kaskad',
+        block: 6,
         title: 'Не запускается КАСКАД на АРМ ТГ-6',
         summary: 'Программа не стартует, помогает только полная перезагрузка',
         tags: 'каскад kaskad не запускается арм тг-6 тг6 перезагрузка сессии',
@@ -47,6 +50,7 @@ const troublesData = [
     },
     {
         id: 'konceviki',
+        block: 4,
         title: 'Нет связи с концевиками нижнего яруса',
         summary: 'Котёл 8, блок 4 — нижний ярус не читается',
         tags: 'концевики нижний ярус задвижки среднего воздуха котёл 8 котел 8 блок 4 б4',
@@ -59,6 +63,7 @@ const troublesData = [
     },
     {
         id: 'arm-tg5',
+        block: 5,
         title: 'Завис АРМ ТГ-5',
         summary: 'Станцию можно перезапускать — блок не остановится',
         tags: 'завис арм тг-5 тг5 перезапуск reboot',
@@ -69,3 +74,37 @@ const troublesData = [
         caution: 'По опыту смены АРМ ТГ-5 перезапускается без остановки блока. Уточните у старшего, если в этот момент регистрация событий критична.'
     }
 ];
+
+const Troubles = (() => {
+    // 0 — общие случаи, null в поиске — все разделы.
+    const sections = Array.from({length: 7}, (_, block) => ({
+        block,
+        title: block ? `Энергоблок ${block}` : 'Общие',
+        count: troublesData.filter(t => t.block === block).length
+    }));
+
+    function normalize(text) {
+        return text.toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim()
+            .replace(/тг +(\d+)/g, 'тг$1');
+    }
+
+    function search(query, block = null) {
+        const terms = normalize(query)
+            .replace(/(^| )(?:энерго ?блок|блок|эб) *0?(\d+)(?= |$)/g, '$1эб$2')
+            .split(' ').filter(Boolean);
+        return troublesData.filter(t => {
+            if (block !== null && t.block !== block) return false;
+            if (!terms.length) return true;
+            const words = normalize([sections[t.block].title, t.title, t.summary, t.tags,
+                ...t.steps, t.caution].join(' ')).split(' ');
+            // «Не запускается» не должно совпадать с «перезапускается».
+            return terms.every(term => /^эб\d+$/.test(term)
+                ? term === `эб${t.block}` && t.block !== 0
+                : words.some(word => word.startsWith(term)));
+        });
+    }
+
+    return {sections, search};
+})();
+
+if (typeof module !== 'undefined') module.exports = Troubles;

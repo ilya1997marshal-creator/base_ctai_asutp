@@ -2,7 +2,7 @@ const Diagnostics = (() => {
     function words(text) {
         return text.toLowerCase().replace(/ё/g, 'е')
             .replace(/в(?=[12](?!\d))/g, 'b')
-            .replace(/\b(b|pw|mb|bf|batt|rack|bus|ifm)[\s–—-]+(\d+f?)\b/g, '$1$2')
+            .replace(/\b(b|pw|mb|lk|rx|tx|rs|ld|bf|batt|rack|bus|ifm)[\s–—-]+(\d+f?)\b/g, '$1$2')
             .replace(/(\d),(\d)/g, '$1.$2')
             .replace(/\bdc\s*(5|24)\s*v\b/g, 'dc$1v')
             .replace(/(\d)\s*(?:гц|hz)/g, '$1гц')
@@ -11,6 +11,8 @@ const Diagnostics = (() => {
             .replace(/горит|горят|светится|светятся/g, 'горит')
             .replace(/(?:мига|морга)(?:ет|ют|ние)/g, 'мигает')
             .replace(/(красн|зелен|желт)(?:ый|ыми?|ая|ое)/g, '$1')
+            // «Не мигает» не значит «не горит». Не искать отдельное «не» в пояснении.
+            .replace(/(^|[^а-я])не\s+(мигает|красн|зелен|желт)(?![а-я])/g, '$1не$2')
             .replace(/(внутренн|внешн)(?:яя|юю|ей|ий|его|ее)(?![а-я])/g, '$1')
             .replace(/(питани|связ|ошибк|батаре)(?:е|я|и|ь|а|у)(?![а-я])/g, '$1')
             .match(/[a-zа-я0-9]+(?:\.\d+)*(?:гц)?/g) || [];
@@ -30,18 +32,29 @@ const Diagnostics = (() => {
         });
     }
 
-    const verbs = new Set(['горит', 'мигает', 'погашен']);
+    const verbs = new Set(['горит', 'мигает', 'немигает', 'погашен']);
     const colorWords = new Map([['красн', 'red'], ['желт', 'yellow'], ['зелен', 'green']]);
+    const colorTerms = new Set([...colorWords.keys()].flatMap(word => [word, 'не' + word]));
+
+    function matchesColor(color, term) {
+        // «Не зелёным» требует известного цвета свечения, а не погашенной лампы.
+        if (!color || color === 'off') return false;
+        const negative = term.startsWith('не');
+        const expected = colorWords.get(negative ? term.slice(2) : term);
+        return color.split('-').includes(expected) !== negative;
+    }
 
     // «Мигает RUN, не горит ERR» и «RUN мигает ERR не горит» дают одни и те же пары.
     function observations(query, codes, values = verbs) {
         const pairs = [];
         for (const phrase of query.split(/[,;](?!\d)/)) {
             const parts = phrase.split('+').map(part => words(part).filter(t => codes.has(t) || values.has(t)));
-            // В «RUN + ERR горят» глагол общий, а в «PF + зелёный RUN» цвет относится только к RUN.
+            // «PF + RUN мигают зелёным» задаёт один цвет обеим лампам.
+            // В «PF + зелёный RUN мигают» цвет назван до глагола и относится только к RUN.
             const actions = parts.flat().filter(t => values.has(t));
-            if (actions.length === 1 && (values === verbs || parts.length === 1) &&
-                /горят|мигают|моргают|светятся/i.test(phrase)) {
+            const plural = /горят|мигают|моргают|светятся/i.exec(phrase);
+            if (actions.length === 1 && plural && (values === verbs || parts.length === 1 ||
+                words(phrase.slice(plural.index)).includes(actions[0]))) {
                 for (const id of parts.flat().filter(t => codes.has(t))) pairs.push([id, actions[0]]);
                 continue;
             }
@@ -64,8 +77,8 @@ const Diagnostics = (() => {
         const codes = new Set(modules.flatMap(m => m.entries.flatMap(e => labels(e.code)))
             .filter(label => /^[a-z][a-z0-9]*$/.test(label)));
         const pairs = observations(query, codes);
-        const colors = terms.filter(term => colorWords.has(term));
-        const colorPairs = colors.length ? observations(query, codes, colorWords) : [];
+        const colors = terms.filter(term => colorTerms.has(term));
+        const colorPairs = colors.length ? observations(query, codes, colorTerms) : [];
         const colorVerb = !colorPairs.length && terms.find(term => verbs.has(term));
         const results = [];
         for (const module of modules) {
@@ -84,7 +97,7 @@ const Diagnostics = (() => {
                     const matches = (term, id) => lamps.some(code => {
                         if (id && !(entry.indicator ? identifiers : labels(code)).includes(id)) return false;
                         if (entry.lights && colorVerb && !words(entry.lights[code]).includes(colorVerb)) return false;
-                        return lampColor(module, entry, code)?.split('-').includes(colorWords.get(term));
+                        return matchesColor(lampColor(module, entry, code), term);
                     });
                     if (!colors.every(term => matches(term)) ||
                         !colorPairs.every(([id, term]) => matches(term, id))) return false;
@@ -96,7 +109,7 @@ const Diagnostics = (() => {
                 const detail = words(`${entry.meaning} ${entry.check}`);
                 return remaining.every(term => {
                     if (term.endsWith('гц')) return term === `${entry.hz}гц`;
-                    if (colorWords.has(term)) return true;
+                    if (colorTerms.has(term)) return true;
                     if (verbs.has(term)) return state.includes(term);
                     if (codes.has(term)) return identifiers.includes(term) || state.includes(term);
                     if (identifiers.some(label => label.startsWith(term))) return true;
@@ -171,14 +184,22 @@ const Diagnostics = (() => {
         if (badges.length > 1 && badges.every(b => b.color === badges[0].color)) {
             return [{code: entry.code, color: badges[0].color}];
         }
+        // Если известно только мигание, показываем импульс вместо цвета лампы.
+        if (badges.length === 1 && !badges[0].color && words(entry.state).includes('мигает')) {
+            badges[0].flashing = true;
+        }
         return badges;
     }
 
     function appendCodes(label, badges, className) {
-        for (const {code, color} of badges) {
+        for (const {code, color, flashing} of badges) {
             if (label.childElementCount) label.append(' + ');
             const badge = el('span', className, code);
             if (color) badge.dataset.light = color;
+            if (flashing) {
+                badge.classList.add('diag-activity');
+                badge.prepend(icon('signal', 'diag-wave'));
+            }
             label.append(badge);
         }
     }
