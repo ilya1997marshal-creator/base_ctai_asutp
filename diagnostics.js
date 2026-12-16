@@ -31,21 +31,22 @@ const Diagnostics = (() => {
     }
 
     const verbs = new Set(['горит', 'мигает', 'погашен']);
+    const colorWords = new Map([['красн', 'red'], ['желт', 'yellow'], ['зелен', 'green']]);
 
     // «Мигает RUN, не горит ERR» и «RUN мигает ERR не горит» дают одни и те же пары.
-    function observations(query, codes) {
+    function observations(query, codes, values = verbs) {
         const pairs = [];
         for (const phrase of query.split(/[,;](?!\d)/)) {
-            const tokens = words(phrase).filter(t => codes.has(t) || verbs.has(t));
-            const actions = tokens.filter(t => verbs.has(t));
+            const tokens = words(phrase).filter(t => codes.has(t) || values.has(t));
+            const actions = tokens.filter(t => values.has(t));
             if (actions.length === 1 && /горят|мигают|моргают|светятся/i.test(phrase)) {
                 for (const id of tokens.filter(t => codes.has(t))) pairs.push([id, actions[0]]);
                 continue;
             }
             for (let i = 0; i + 1 < tokens.length; i++) {
                 const a = tokens[i], b = tokens[i + 1];
-                if (codes.has(a) && verbs.has(b)) pairs.push([a, b]);
-                else if (verbs.has(a) && codes.has(b)) pairs.push([b, a]);
+                if (codes.has(a) && values.has(b)) pairs.push([a, b]);
+                else if (values.has(a) && codes.has(b)) pairs.push([b, a]);
                 else continue;
                 i++;
             }
@@ -59,6 +60,8 @@ const Diagnostics = (() => {
         const codes = new Set(modules.flatMap(m => m.entries.flatMap(e => labels(e.code)))
             .filter(label => /^[a-z][a-z0-9]*$/.test(label)));
         const pairs = observations(query, codes);
+        const colors = terms.filter(term => colorWords.has(term));
+        const colorPairs = colors.length ? observations(query, codes, colorWords) : [];
         const results = [];
         for (const module of modules) {
             if (selected && selected !== module) continue;
@@ -67,7 +70,18 @@ const Diagnostics = (() => {
                 && !model.some(label => label.startsWith(term)));
             const entries = remaining.length ? module.entries.filter(entry => {
                 const identifiers = labels(entry.code);
+                if (entry.indicator) identifiers.push(...labels(entry.indicator));
                 const state = words(entry.state);
+                if (colors.length) {
+                    // Красный ERR рядом с погашенным RUN не подходит под «RUN красный».
+                    const badges = indicatorBadges(module, entry);
+                    const matches = (badge, term) => badge.color?.split('-').includes(colorWords.get(term));
+                    if (!colors.every(term => badges.some(b => matches(b, term)))) return false;
+                    if (!colorPairs.every(([id, term]) => badges.some(b => {
+                        const names = entry.indicator ? identifiers : labels(b.code);
+                        return names.includes(id) && matches(b, term);
+                    }))) return false;
+                }
                 if (entry.lights && pairs.length) {
                     const actual = Object.entries(entry.lights).map(([id, value]) => [words(id)[0], words(value)[0]]);
                     if (!pairs.every(([id, verb]) => actual.some(([key, value]) => key === id && value === verb))) return false;
@@ -75,6 +89,7 @@ const Diagnostics = (() => {
                 const detail = words(`${entry.meaning} ${entry.check}`);
                 return remaining.every(term => {
                     if (term.endsWith('гц')) return term === `${entry.hz}гц`;
+                    if (colorWords.has(term)) return true;
                     if (verbs.has(term)) return state.includes(term);
                     if (codes.has(term)) return identifiers.includes(term) || state.includes(term);
                     if (identifiers.some(label => label.startsWith(term))) return true;
@@ -137,14 +152,33 @@ const Diagnostics = (() => {
         return null;
     }
 
+    function indicatorBadges(module, entry) {
+        // «+» соединяет отдельные лампы. «B1 / B2» — один вариант наблюдения для любой из шин.
+        const badges = entry.code.split(' + ').map(code => {
+            const state = entry.lights?.[code] ?? entry.state;
+            const color = indicatorColor(state) ?? module.colors?.[entry.indicator ?? code] ?? null;
+            return {code: entry.title ?? entry.indicator ?? code, color};
+        });
+        if (badges.length > 1 && badges.every(b => b.color === badges[0].color)) {
+            return [{code: entry.code, color: badges[0].color}];
+        }
+        return badges;
+    }
+
+    function appendCodes(label, badges, className) {
+        for (const {code, color} of badges) {
+            if (label.childElementCount) label.append(' + ');
+            const badge = el('span', className, code);
+            if (color) badge.dataset.light = color;
+            label.append(badge);
+        }
+    }
+
     function card(module, entry, showModel) {
         const details = el('details', 'diag-entry');
         const summary = el('summary', 'diag-summary');
         const label = el('span', 'diag-label');
-        const badge = el('span', 'diag-id', entry.code);
-        const color = indicatorColor(entry.state);
-        if (color) badge.dataset.light = color;
-        label.append(badge);
+        appendCodes(label, indicatorBadges(module, entry), 'diag-id');
         if (showModel) label.append(el('span', 'diag-model', module.name));
         const text = el('span', 'diag-text');
         text.append(label, el('span', 'diag-state', entry.state));
@@ -197,6 +231,8 @@ const Diagnostics = (() => {
             }
             results.classList.toggle('diag-modules', browsing);
             results.replaceChildren();
+            const exact = query.toUpperCase();
+            const related = [];
             for (const {module, entries} of groups) {
                 if (browsing) {
                     const button = moduleButton(module);
@@ -209,9 +245,15 @@ const Diagnostics = (() => {
                     };
                     results.append(button);
                 } else {
-                    for (const entry of entries) results.append(card(module, entry, !selected));
+                    for (const entry of entries) {
+                        const item = card(module, entry, !selected);
+                        // Сначала сам индикатор SF, затем сочетания, где SF может быть погашен.
+                        if (!query || entry.code.toUpperCase() === exact || entry.indicator === exact) results.append(item);
+                        else related.push(item);
+                    }
                 }
             }
+            results.append(...related);
             scroll.scrollTop = 0;
         }
 
@@ -222,7 +264,10 @@ const Diagnostics = (() => {
         }
 
         for (const code of directory.shortcuts) {
-            const button = el('button', '', code);
+            const button = el('button', '');
+            // У многоцветных ламп (B1, PWR) без выбора состояния нет единого цвета.
+            const module = directory.modules.find(m => m.entries.some(e => e.code === code));
+            appendCodes(button, indicatorBadges(module ?? {}, {code, state: ''}), 'diag-quick-code');
             button.onclick = () => {
                 input.value = code;
                 render();
@@ -268,7 +313,7 @@ const Diagnostics = (() => {
         (matchMedia('(pointer: fine)').matches ? input : close).focus({preventScroll: true});
     }
 
-    return {search, indicatorColor, open};
+    return {search, indicatorColor, indicatorBadges, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = Diagnostics;
