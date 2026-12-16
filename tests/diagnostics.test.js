@@ -1,9 +1,134 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {siemens_diag, reglab_diag} = require('../diagnostics-data.js');
-const {search} = require('../diagnostics.js');
+const {search, indicatorColor, indicatorBadges} = require('../diagnostics.js');
 const siemens = siemens_diag.modules;
 const reglab = reglab_diag.modules;
+
+function colors(modules, query) {
+    return search(modules, query).flatMap(({module, entries}) =>
+        entries.map(entry => indicatorBadges(module, entry).map(badge => badge.color)));
+}
+
+test('REDF is red while steady, linking up and updating, including when filtered by rate', () => {
+    assert.deepEqual(colors(siemens, 'REDF красным'), [['red'], ['red'], ['red']]);
+    assert.deepEqual(colors(siemens, 'REDF горит постоянно'), [['red']]);
+    assert.deepEqual(colors(siemens, 'REDF 0,5 Гц красный'), [['red']]);
+    assert.deepEqual(colors(siemens, 'REDF 2 Hz'), [['red']]);
+    assert.deepEqual(search(siemens, 'REDF жёлтым'), []);
+});
+
+test('SF and bus errors are red across models, but an unlit SF does not match red', () => {
+    const groups = search(siemens, 'SF красный');
+    assert.deepEqual(groups.map(g => g.module.name), [
+        'IM 153-2', 'IM 151-1', 'PM-E ST DC 24V', '2 PULSE', 'DP/DP Coupler', 'S7-300 / S7-400', 'AI / AO'
+    ]);
+    for (const {module, entries} of groups) {
+        assert.equal(entries.length, 1, module.name);
+        const [badge] = indicatorBadges(module, entries[0]);
+        assert.equal(badge.code, 'SF', module.name);
+        assert.equal(badge.color, 'red', module.name);
+    }
+    assert.deepEqual(search(siemens, 'SF не горит красным'), []);
+    assert.deepEqual(colors(siemens, 'ERR красным'), [['red'], ['red']]);
+    assert.deepEqual(colors(siemens, 'IM1532 BF мигает'), [['red']]);
+    assert.deepEqual(colors(siemens, 'BF горит постоянно'), [['red']]);
+    assert.deepEqual(colors(siemens, 'BUSF'), [['red'], ['red']]);
+    assert.deepEqual(colors(siemens, 'BF1'), [['red']]);
+    assert.deepEqual(colors(siemens, 'BF2'), [['red']]);
+    assert.deepEqual(colors(siemens, 'IM1532 ON горит SF не горит'), [['green']]);
+});
+
+test('a green ON on IM 153-2 also finds SF and both BF faults on the same panel', () => {
+    const matches = query => search(siemens, `IM1532 ${query}`).flatMap(g => g.entries);
+    const on = matches('ON горит зелёным');
+    assert.deepEqual(on.map(e => e.code), ['SF', 'BF', 'BF', 'ON']);
+    assert.deepEqual(on, matches('ON горит'));
+    assert.deepEqual(matches('зелёный ON, красный SF').map(e => e.code), ['SF']);
+    assert.deepEqual(matches('горит зеленым ON, мигает красным BF').map(e => e.state),
+        ['ON горит, BF мигает']);
+    assert.deepEqual(matches('ON горит красным'), []);
+    assert.deepEqual(matches('BF горит зелёным'), []);
+    assert.deepEqual(matches('мигает зелёным'), []);
+    assert.deepEqual(matches('горит красным').map(e => e.code), ['SF', 'BF']);
+});
+
+test('SICAM distinguishes the red system ER from yellow board and internal faults', () => {
+    assert.deepEqual(colors(siemens, 'SICAM INT жёлтый'), [['yellow']]);
+    for (const code of ['W', 'BBD', 'EXT', 'ACT', 'CPY', 'HLT']) {
+        assert.deepEqual(colors(siemens, `SICAM ${code}`), [['yellow']], code);
+    }
+    assert.deepEqual(colors(siemens, 'SICAM PROM error'), [['red']]);
+    const [startup] = search(siemens, 'SICAM PROM error');
+    assert.deepEqual(indicatorBadges(startup.module, startup.entries[0]), [{code: 'ER · PROM error', color: 'red'}]);
+    assert.deepEqual(search(siemens, 'SICAM INT красный'), []);
+    assert.deepEqual(colors(siemens, 'ACT'), [['yellow'], [null], ['yellow']]);
+    assert.deepEqual(colors(siemens, '7FFF'), [[null]]);
+});
+
+test('the observed color belongs to the right lamp in a combination even if its neighbor is dark', () => {
+    assert.deepEqual(colors(reglab, 'RUN не горит ERR мигает красным'), [['off', 'red']]);
+    assert.deepEqual(colors(reglab, 'RUN мигает зелёным ERR не горит'), [['green', 'off']]);
+    assert.deepEqual(colors(reglab, 'PF + RUN'), [['red', 'green']]);
+    assert.deepEqual(colors(reglab, 'HF + MB'), [['red', 'green']]);
+    assert.deepEqual(colors(siemens, 'BAF горит BATTF не горит'), [['red', 'off']]);
+    assert.deepEqual(colors(siemens, 'DC5V мигает DC24V горит'), [['green']]);
+    for (const query of ['ERR зелёный', 'RUN красным', 'PF зелёный RUN красный']) {
+        assert.deepEqual(search(reglab, query), [], query);
+    }
+    assert.deepEqual(search(siemens, 'BATTF красным'), []);
+});
+
+test('a prefix after + describes the next lamp, while a shared plural verb describes both', () => {
+    assert.deepEqual(colors(reglab, 'PF + зелёный RUN'), [['red', 'green']]);
+    assert.deepEqual(colors(reglab, 'PF + красный RUN'), []);
+    assert.deepEqual(colors(reglab, 'RUN+красный PF'), [['red', 'green']]);
+    assert.deepEqual(colors(reglab, 'RUN не горит + красный ERR'), [['off', 'red'], ['off', 'red']]);
+    assert.deepEqual(colors(reglab, 'RUN не горит + мигает красным ERR'), [['off', 'red']]);
+    assert.deepEqual(colors(siemens, 'BATTF не горит + красный BAF'), [['red', 'off']]);
+    assert.deepEqual(colors(siemens, 'IM1532 ON + мигает красным BF'), [['red']]);
+    assert.deepEqual(colors(siemens, 'IM1532 ON + мигает зелёным BF'), []);
+    assert.deepEqual(colors(reglab, 'RUN + ERR горят'), []);
+    assert.deepEqual(colors(siemens, 'DC24V + DC5V мигают'), [['green']]);
+});
+
+test('LINK and RDD flash green even for abnormal conditions, PF flashes red', () => {
+    assert.deepEqual(colors(siemens, 'LINK мигает зеленым'), [['green']]);
+    assert.deepEqual(colors(siemens, 'LINK не горит'), [['off']]);
+    assert.deepEqual(colors(reglab, 'RDD'), [['green'], ['green'], ['green']]);
+    assert.deepEqual(colors(reglab, 'PF 1 Гц'), [['red']]);
+    assert.deepEqual(colors(reglab, 'MB1'), [['green']]);
+    assert.deepEqual(colors(reglab, 'LD'), [['green']]);
+});
+
+test('Siemens badges follow the observed light even for informational and healthy states', () => {
+    for (const [query, color] of [
+        ['MSTR', 'yellow'], ['RACK0', 'yellow'], ['RY', 'yellow'], ['MAINT', 'yellow'],
+        ['CPU 417-5H RUN', 'green'], ['BUS1F', 'red'], ['FMR', null]
+    ]) {
+        const [entry] = search(siemens, query)[0].entries;
+        assert.equal(indicatorColor(entry.state), color, query);
+    }
+    assert.equal(indicatorColor('Мигает жёлтым'), 'yellow');
+    assert.equal(indicatorColor('Мигает желтым'), 'yellow');
+});
+
+test('the same REGLAB bus badge distinguishes two colors, single colors and darkness', () => {
+    const colors = new Map(search(reglab, 'B1')[0].entries.map(e => [e.state, indicatorColor(e.state)]));
+    assert.equal(colors.get('Горит красным'), 'red');
+    assert.equal(colors.get('Мигает красным'), 'red');
+    assert.equal(colors.get('Мигает зелёным и жёлтым'), 'green-yellow');
+    assert.equal(colors.get('Горит жёлтым'), 'yellow');
+    assert.equal(colors.get('Горит зелёным'), 'green');
+    assert.equal(colors.get('Не горит'), 'off');
+});
+
+test('a dark lamp in a mixed combination does not make the entire badge dark', () => {
+    assert.equal(indicatorColor('Все три не горят'), 'off');
+    assert.equal(indicatorColor('RUN мигает, ERR не горит'), null);
+    assert.equal(indicatorColor('ON горит, SF не горит, BF не горит'), null);
+    assert.equal(indicatorColor('Мигает быстро — 2 раза в секунду'), null);
+});
 
 test('SF keeps the module context; INTF on a CPU is distinct from INTF on a power supply', () => {
     const groups = search(siemens, 'sf');

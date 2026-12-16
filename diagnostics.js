@@ -31,23 +31,28 @@ const Diagnostics = (() => {
     }
 
     const verbs = new Set(['горит', 'мигает', 'погашен']);
+    const colorWords = new Map([['красн', 'red'], ['желт', 'yellow'], ['зелен', 'green']]);
 
     // «Мигает RUN, не горит ERR» и «RUN мигает ERR не горит» дают одни и те же пары.
-    function observations(query, codes) {
+    function observations(query, codes, values = verbs) {
         const pairs = [];
         for (const phrase of query.split(/[,;](?!\d)/)) {
-            const tokens = words(phrase).filter(t => codes.has(t) || verbs.has(t));
-            const actions = tokens.filter(t => verbs.has(t));
-            if (actions.length === 1 && /горят|мигают|моргают|светятся/i.test(phrase)) {
-                for (const id of tokens.filter(t => codes.has(t))) pairs.push([id, actions[0]]);
+            const parts = phrase.split('+').map(part => words(part).filter(t => codes.has(t) || values.has(t)));
+            // В «RUN + ERR горят» глагол общий, а в «PF + зелёный RUN» цвет относится только к RUN.
+            const actions = parts.flat().filter(t => values.has(t));
+            if (actions.length === 1 && (values === verbs || parts.length === 1) &&
+                /горят|мигают|моргают|светятся/i.test(phrase)) {
+                for (const id of parts.flat().filter(t => codes.has(t))) pairs.push([id, actions[0]]);
                 continue;
             }
-            for (let i = 0; i + 1 < tokens.length; i++) {
-                const a = tokens[i], b = tokens[i + 1];
-                if (codes.has(a) && verbs.has(b)) pairs.push([a, b]);
-                else if (verbs.has(a) && codes.has(b)) pairs.push([b, a]);
-                else continue;
-                i++;
+            for (const tokens of parts) {
+                for (let i = 0; i + 1 < tokens.length; i++) {
+                    const a = tokens[i], b = tokens[i + 1];
+                    if (codes.has(a) && values.has(b)) pairs.push([a, b]);
+                    else if (values.has(a) && codes.has(b)) pairs.push([b, a]);
+                    else continue;
+                    i++;
+                }
             }
         }
         return pairs;
@@ -59,6 +64,9 @@ const Diagnostics = (() => {
         const codes = new Set(modules.flatMap(m => m.entries.flatMap(e => labels(e.code)))
             .filter(label => /^[a-z][a-z0-9]*$/.test(label)));
         const pairs = observations(query, codes);
+        const colors = terms.filter(term => colorWords.has(term));
+        const colorPairs = colors.length ? observations(query, codes, colorWords) : [];
+        const colorVerb = !colorPairs.length && terms.find(term => verbs.has(term));
         const results = [];
         for (const module of modules) {
             if (selected && selected !== module) continue;
@@ -67,7 +75,20 @@ const Diagnostics = (() => {
                 && !model.some(label => label.startsWith(term)));
             const entries = remaining.length ? module.entries.filter(entry => {
                 const identifiers = labels(entry.code);
+                if (entry.indicator) identifiers.push(...labels(entry.indicator));
                 const state = words(entry.state);
+                if (colors.length) {
+                    // При «ON горит, BF мигает» зелёный относится к ON, красный — к BF.
+                    // Сопутствующие лампы бывают только в подписи, а не в заголовке.
+                    const lamps = entry.lights ? Object.keys(entry.lights) : entry.code.split(' + ');
+                    const matches = (term, id) => lamps.some(code => {
+                        if (id && !(entry.indicator ? identifiers : labels(code)).includes(id)) return false;
+                        if (entry.lights && colorVerb && !words(entry.lights[code]).includes(colorVerb)) return false;
+                        return lampColor(module, entry, code)?.split('-').includes(colorWords.get(term));
+                    });
+                    if (!colors.every(term => matches(term)) ||
+                        !colorPairs.every(([id, term]) => matches(term, id))) return false;
+                }
                 if (entry.lights && pairs.length) {
                     const actual = Object.entries(entry.lights).map(([id, value]) => [words(id)[0], words(value)[0]]);
                     if (!pairs.every(([id, verb]) => actual.some(([key, value]) => key === id && value === verb))) return false;
@@ -75,6 +96,7 @@ const Diagnostics = (() => {
                 const detail = words(`${entry.meaning} ${entry.check}`);
                 return remaining.every(term => {
                     if (term.endsWith('гц')) return term === `${entry.hz}гц`;
+                    if (colorWords.has(term)) return true;
                     if (verbs.has(term)) return state.includes(term);
                     if (codes.has(term)) return identifiers.includes(term) || state.includes(term);
                     if (identifiers.some(label => label.startsWith(term))) return true;
@@ -127,11 +149,45 @@ const Diagnostics = (() => {
         return button;
     }
 
+    // Цвет лампы не равен важности сообщения: жёлтый MSTR может быть штатным.
+    function indicatorColor(state) {
+        const terms = new Set(words(state));
+        if (terms.has('погашен') && !terms.has('горит') && !terms.has('мигает')) return 'off';
+        if (terms.has('красн')) return 'red';
+        if (terms.has('зелен')) return terms.has('желт') ? 'green-yellow' : 'green';
+        if (terms.has('желт')) return 'yellow';
+        return null;
+    }
+
+    function lampColor(module, entry, code) {
+        return indicatorColor(entry.lights?.[code] ?? entry.state) ?? module.colors?.[entry.indicator ?? code] ?? null;
+    }
+
+    function indicatorBadges(module, entry) {
+        // «+» соединяет отдельные лампы. «B1 / B2» — один вариант наблюдения для любой из шин.
+        const badges = entry.code.split(' + ').map(code => {
+            return {code: entry.title ?? entry.indicator ?? code, color: lampColor(module, entry, code)};
+        });
+        if (badges.length > 1 && badges.every(b => b.color === badges[0].color)) {
+            return [{code: entry.code, color: badges[0].color}];
+        }
+        return badges;
+    }
+
+    function appendCodes(label, badges, className) {
+        for (const {code, color} of badges) {
+            if (label.childElementCount) label.append(' + ');
+            const badge = el('span', className, code);
+            if (color) badge.dataset.light = color;
+            label.append(badge);
+        }
+    }
+
     function card(module, entry, showModel) {
-        const details = el('details', `diag-entry diag-${entry.tone}`);
+        const details = el('details', 'diag-entry');
         const summary = el('summary', 'diag-summary');
         const label = el('span', 'diag-label');
-        label.append(el('span', 'diag-id', entry.code));
+        appendCodes(label, indicatorBadges(module, entry), 'diag-id');
         if (showModel) label.append(el('span', 'diag-model', module.name));
         const text = el('span', 'diag-text');
         text.append(label, el('span', 'diag-state', entry.state));
@@ -184,6 +240,8 @@ const Diagnostics = (() => {
             }
             results.classList.toggle('diag-modules', browsing);
             results.replaceChildren();
+            const exact = query.toUpperCase();
+            const related = [];
             for (const {module, entries} of groups) {
                 if (browsing) {
                     const button = moduleButton(module);
@@ -196,9 +254,15 @@ const Diagnostics = (() => {
                     };
                     results.append(button);
                 } else {
-                    for (const entry of entries) results.append(card(module, entry, !selected));
+                    for (const entry of entries) {
+                        const item = card(module, entry, !selected);
+                        // Сначала сам индикатор SF, затем сочетания, где SF может быть погашен.
+                        if (!query || entry.code.toUpperCase() === exact || entry.indicator === exact) results.append(item);
+                        else related.push(item);
+                    }
                 }
             }
+            results.append(...related);
             scroll.scrollTop = 0;
         }
 
@@ -209,7 +273,10 @@ const Diagnostics = (() => {
         }
 
         for (const code of directory.shortcuts) {
-            const button = el('button', '', code);
+            const button = el('button', '');
+            // У многоцветных ламп (B1, PWR) без выбора состояния нет единого цвета.
+            const module = directory.modules.find(m => m.entries.some(e => e.code === code));
+            appendCodes(button, indicatorBadges(module ?? {}, {code, state: ''}), 'diag-quick-code');
             button.onclick = () => {
                 input.value = code;
                 render();
@@ -255,7 +322,7 @@ const Diagnostics = (() => {
         (matchMedia('(pointer: fine)').matches ? input : close).focus({preventScroll: true});
     }
 
-    return {search, open};
+    return {search, indicatorColor, indicatorBadges, open};
 })();
 
 if (typeof module !== 'undefined') module.exports = Diagnostics;

@@ -1,11 +1,11 @@
 // Источник относится к расшифровке индикации. «Что проверить» — подсказки для первичной сверки.
 const DiagnosticData = (() => {
     // Частота из руководства нужна для поиска. На панели удобнее считать вспышки.
-    const from = source => (code, observation, tone, meaning, check, hz) => {
+    const from = (source, indicator) => (code, observation, tone, meaning, check, hz) => {
         // Если лампы светятся по-разному, строим подпись и поиск из одной карты состояний.
         const lights = typeof observation === 'string' ? null : observation;
         const state = lights ? Object.entries(lights).map(([id, value]) => `${id} ${value}`).join(', ') : observation;
-        return {code, state, lights, tone, meaning, check, source, hz};
+        return {code, state, lights, tone, meaning, check, source, hz, indicator};
     };
     const general = from(null);
     const cpu = from('Siemens · CPU S7-400H V6.0 · 109997299, табл. 5-1, § 5.3');
@@ -13,8 +13,15 @@ const DiagnosticData = (() => {
     const rails = from('Siemens · S7-400 · A5E00850736-AL, табл. 3-7');
     const dp = from('Siemens · PCS 7 V10.0 · A5E52546790-AA, § 9.17, с. 120');
     const im = from('Siemens · ET 200M · EWA 4NEB 780 6006-01b, табл. 7-3');
-    const sicam = from('Siemens · SICAM AK 3 · DC2-028-2.00, с. 192');
-    const startup = from('Siemens · SICAM AK 3 · DC2-028-2.00, § 5.2.1, с. 196–198');
+    // У строки «ON и SF горят» заголовок — SF, но искать её можно по обеим лампам.
+    const imLit = (code, ...details) => ({...im(code, ...details), lights: {ON: 'горит', [code]: 'горит'}});
+    // У этих модулей ET 200S на панели написано SF. ERR сохранён для поиска по старому названию.
+    const pmFault = from('Siemens · PM-E DC24V · A5E01119952-02, с. 10, 13', 'SF');
+    const pulseFault = from('Siemens · 2PULSE · A5E00124867-06, с. 331', 'SF');
+    const sicam = from('Siemens · SICAM AK 3 · DC2-028-2.04, с. 212');
+    const startupError = from('Siemens · SICAM AK 3 · DC2-028-2.04, § 5.3.1, с. 216–218', 'ER');
+    // Разные сообщения запуска имеют общий системный индикатор ER.
+    const startup = (code, ...args) => ({...startupError(code, ...args), title: `ER · ${code}`});
     const regul = pages => from(`РЕГЛАБ · REGUL R500 · DPA-311 v2.40, с. ${pages}`);
     const pp = regul('46, 48');
     const cu = regul('65–66, 69');
@@ -22,9 +29,16 @@ const DiagnosticData = (() => {
     const bus = regul('38–39, 142');
     const channel = regul('95–96, 142');
 
+    // colors — цвет конкретной лампы при свечении и мигании. У многоцветных
+    // индикаторов цвет зависит от наблюдения и указан в самой строке состояния.
     const siemens = [
         {
             name: 'CPU 417-5H', description: 'S7-400H · процессор PN/DP, V6.0', icon: 'cpu',
+            colors: {
+                REDF: 'red', INTF: 'red', EXTF: 'red', BUS1F: 'red', BUS2F: 'red', BUS5F: 'red',
+                'IFM1F / IFM2F': 'red', 'LINK 1 OK / LINK 2 OK': 'green', RUN: 'green',
+                MAINT: 'yellow', FRCE: 'yellow', MSTR: 'yellow', 'RACK0 / RACK1': 'yellow', STOP: 'yellow'
+            },
             entries: [
                 cpu('REDF', 'Горит постоянно', 'fault',
                     'Потеря или ошибка резервирования. В режиме Redundant возможен отказ резервируемой периферии DP или PN.',
@@ -81,6 +95,11 @@ const DiagnosticData = (() => {
         },
         {
             name: 'PS 407', description: 'S7-400 · блок питания', icon: 'power',
+            // S7-400 Module Data, § 3.4, табл. 3-2–3-4.
+            colors: {
+                INTF: 'red', 'DC 5V': 'green', 'DC 24V': 'green', BAF: 'red',
+                BATTF: 'yellow', BATT1F: 'yellow', BATT2F: 'yellow'
+            },
             entries: [
                 ps('INTF', 'Горит красным', 'fault',
                     'Блок питания сообщает о внутренней неисправности.',
@@ -119,14 +138,16 @@ const DiagnosticData = (() => {
         },
         {
             name: 'IM 153-2', description: 'ET 200M · интерфейс PROFIBUS DP', icon: 'network',
+            // PCS 7, A5E00164242-01, § 5.7: SF, BF, ACT, ON.
+            colors: {SF: 'red', BF: 'red', ACT: 'yellow', ON: 'green'},
             entries: [
-                im('SF', 'ON и SF горят', 'fault',
+                imLit('SF', 'ON и SF горят', 'fault',
                     'Возможны несовпадение состава ET 200M с проектом или ошибка одного из модулей.',
                     'Сверьте состав станции по слотам. Если SF горит и на SM/FM, начните с диагностики этого модуля.'),
                 im('BF', {ON: 'горит', BF: 'мигает'}, 'fault',
                     'Для панели с одним BF: нет обмена с ведущим DP, возможна ошибка параметрирования.',
                     'Сверьте адрес PROFIBUS, фактическую конфигурацию и параметры станции с проектом.'),
-                im('BF', 'ON и BF горят постоянно', 'fault',
+                imLit('BF', 'ON и BF горят постоянно', 'fault',
                     'Для панели с одним BF: поиск скорости, недопустимый адрес или прерванная связь с ведущим DP.',
                     'Сопоставьте адрес с проектом. Осмотрите разъём и линию до ведущего устройства, проверьте соседние станции.'),
                 im('ON + SF + BF', 'Все три не горят', 'fault',
@@ -142,6 +163,8 @@ const DiagnosticData = (() => {
         },
         {
             name: 'IM 151-1', description: 'ET 200S · High Feature', icon: 'network',
+            // IM151-1 HIGH FEATURE, A5E01075975-02, с. 11, 43.
+            colors: {SF: 'red', BF: 'red', ON: 'green'},
             entries: [
                 general('SF', 'Системная ошибка', 'fault', 'Групповая диагностика станции ET 200S.',
                     'Сверьте сообщения по слотам, состав станции и индикацию отдельных модулей.'),
@@ -155,19 +178,21 @@ const DiagnosticData = (() => {
         },
         {
             name: 'PM-E ST DC 24V', description: 'ET 200S · питание группы', icon: 'power',
+            colors: {SF: 'red', PWR: 'green'},
             entries: [
                 general('PWR', 'Не горит', 'warn', 'Нет подтверждения питания группы нагрузки.',
                     'Проверьте доступную индикацию источника 24 В и аппаратов защиты данной группы.'),
-                general('ERR', 'Сообщение по питанию', 'fault', 'Уточните вид неисправности по диагностике конкретного PM-E.',
+                pmFault('ERR', 'Сообщение по питанию', 'fault', 'Уточните вид неисправности по диагностике конкретного PM-E.',
                     'Сверьте запись о питании с нагрузкой группы и сигналами о перегрузке или коротком замыкании.')
             ]
         },
         {
             name: '2 PULSE', description: 'ET 200S · импульсные выходы', icon: 'signal',
+            colors: {SF: 'red'},
             entries: [
                 general('RUN', 'Состояние работы', 'info', 'Интерпретация зависит от режима и исполнения модуля.',
                     'Сверьте режим канала, конфигурацию и состояние питания.'),
-                general('ERR', 'Сообщение об ошибке', 'fault', 'Причину определяют по номеру канала и сообщению станции.',
+                pulseFault('ERR', 'Сообщение об ошибке', 'fault', 'Причину определяют по номеру канала и сообщению станции.',
                     'Проверьте параметры канала и сообщения в буфере диагностики.'),
                 general('CHx', 'Состояние канала', 'info', 'Индикация PULSE, NA или DO зависит от выбранного режима.',
                     'Сравните наблюдаемую индикацию с назначением канала в проекте.')
@@ -175,6 +200,8 @@ const DiagnosticData = (() => {
         },
         {
             name: 'DP/DP Coupler', description: 'Связь двух сетей PROFIBUS DP', icon: 'network',
+            // DP/DP Coupler, 1179382, § 6.1, рис. 6-1.
+            colors: {SF: 'red', BF1: 'red', BF2: 'red', ON: 'green'},
             entries: [
                 general('SF', 'Групповая ошибка', 'fault', 'Возможна ошибка конфигурации или обмена.',
                     'Сверьте сообщения с обеих сторон и соответствие областей обмена в проектах.'),
@@ -190,6 +217,10 @@ const DiagnosticData = (() => {
         },
         {
             name: 'SICAM AK 3', description: 'Системная индикация и запуск', icon: 'cpu',
+            colors: {
+                ER: 'red', RY: 'yellow', W: 'yellow', BBD: 'yellow', INT: 'yellow',
+                EXT: 'yellow', ACT: 'yellow', CPY: 'yellow', HLT: 'yellow'
+            },
             entries: [
                 sicam('ER', 'Общая индикация ошибки', 'fault', 'Обобщённый сигнал может относиться и к периферийному элементу.',
                     'Сопоставьте ER с W, BBD, INT и EXT. В SICAM TOOLBOX II найдите первое сообщение.'),
@@ -238,6 +269,8 @@ const DiagnosticData = (() => {
         },
         {
             name: 'S7-300 / S7-400', description: 'CPU · общая диагностика', icon: 'cpu',
+            // CPU 31xC/31x, 36305149, § 2.1.2; CPU S7-400, 23904550, с. 20.
+            colors: {SF: 'red', EXTF: 'red', BUSF: 'red'},
             entries: [
                 general('SF', 'Системная ошибка', 'fault', 'Суммарная ошибка для CPU с индикатором SF.',
                     'В STEP 7 откройте буфер диагностики. Найдите первое событие и указанный модуль.'),
@@ -258,6 +291,8 @@ const DiagnosticData = (() => {
         },
         {
             name: 'AI / AO', description: 'Аналоговые сигналы · коды значений', icon: 'signal',
+            // SM331, A5E00264161-02, § 8.1.
+            colors: {SF: 'red'},
             entries: [
                 general('SF', 'Групповая ошибка', 'fault', 'Причина может относиться к питанию, настройке диапазона или отдельному каналу.',
                     'Сверьте диагностику канала, тип измерения и питание датчика.'),
@@ -274,6 +309,8 @@ const DiagnosticData = (() => {
     const reglab = [
         {
             name: 'CU 00 051', description: 'REGUL R500 · центральный процессор', icon: 'cpu',
+            // РЕГЛАБ, методическое пособие REGUL RX00, § 2.16 «Элементы индикации на модуле CU».
+            colors: {RUN: 'green', RDD: 'green', HF: 'red', PF: 'red', MB: 'green', 'MB1 / MB2': 'green', LD: 'green'},
             entries: [
                 cu('RUN', 'Горит', 'ok', 'Выполняется прикладная программа.',
                     'В резервированной системе проверьте роль этого процессора по RDD.'),
@@ -324,6 +361,8 @@ const DiagnosticData = (() => {
         },
         {
             name: 'AI 16 011', description: 'REGUL R500 · 16 аналоговых входов', icon: 'signal',
+            // РЕГЛАБ, методическое пособие REGUL RX00, § 2.17 «RUN и ERR».
+            colors: {RUN: 'green', ERR: 'red'},
             entries: [
                 bus('RUN + ERR', {RUN: 'не горит', ERR: 'горит'}, 'warn', 'Модуль не сконфигурирован.',
                     'Сверьте тип и позицию модуля в конфигурации шины с фактическим составом крейта.'),
