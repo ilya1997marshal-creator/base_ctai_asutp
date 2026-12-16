@@ -2124,6 +2124,7 @@ function renderTroubles() {
 }
 
 function selectTroubleBlock(block) {
+    const previous = troubleBlock;
     troubleBlock = block;
     const input = document.getElementById('trouble-search');
     const section = Troubles.sections[block];
@@ -2134,6 +2135,7 @@ function selectTroubleBlock(block) {
     input.value = '';
     renderTroubles();
     if (section) document.querySelector('#trouble-scope button').focus({preventScroll: true});
+    else if (previous !== null) document.querySelectorAll('#trouble-list .tile-btn')[previous]?.focus();
 }
 
 function clearTroubleSearch() {
@@ -2155,6 +2157,7 @@ function openTroubles() {
 function closeTroubles() {
     const m = document.getElementById('trouble-modal');
     if (!m) return;
+    troubleBlock = null;
     m.classList.add('hidden');
     document.body.style.overflow = '';
     document.getElementById('trouble-btn').focus({preventScroll: true});

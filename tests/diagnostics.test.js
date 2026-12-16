@@ -92,6 +92,17 @@ test('a prefix after + describes the next lamp, while a shared plural verb descr
     assert.deepEqual(colors(siemens, 'DC24V + DC5V мигают'), [['green']]);
 });
 
+test('one color after a plural verb applies to both lights in either order', () => {
+    for (const pair of ['PF + RUN', 'RUN + PF']) {
+        assert.deepEqual(colors(reglab, `${pair} оба мигают зелёным`), []);
+        assert.deepEqual(colors(reglab, `${pair} оба мигают красным`), []);
+        assert.deepEqual(colors(reglab, `${pair} оба мигают`), [['red', 'green']]);
+    }
+    assert.deepEqual(colors(reglab, 'HF + PF оба горят красным'), [['red']]);
+    assert.deepEqual(colors(reglab, 'PF + зелёный RUN мигают'), [['red', 'green']]);
+    assert.deepEqual(colors(siemens, 'DC24V + DC5V мигают зелёным'), [['green']]);
+});
+
 test('LINK and RDD flash green even for abnormal conditions, PF flashes red', () => {
     assert.deepEqual(colors(siemens, 'LINK мигает зеленым'), [['green']]);
     assert.deepEqual(colors(siemens, 'LINK не горит'), [['off']]);
@@ -221,6 +232,24 @@ test('RX and TX on CU 00 051 show activity without guessing a lamp color from a 
             assert.deepEqual(search(reglab, `CU00051 ${id} мигает ${color}`), []);
         }
     }
+});
+
+test('a negated observation cannot match a positive one via an unrelated «не» in the text', () => {
+    for (const q of ['RX не мигает', 'не моргает TX2', 'Lk4 мигает не зелёным', 'PWI горит не зеленым',
+        'RX мигает не зелёным', 'PWI не горит не красным']) {
+        assert.deepEqual(colors(reglab, q), [], q);
+    }
+    assert.deepEqual(colors(reglab, 'PWI не горит'), [['off']]);
+    assert.deepEqual(colors(reglab, 'PWI горит не красным'), [['green']]);
+    assert.deepEqual(colors(reglab, 'B1 мигает не зелёным'), [['red']]);
+    assert.deepEqual(colors(reglab, 'B1 мигает не красным'), [['green-yellow']]);
+});
+
+test('both serial interfaces printed in the CU 00 051 check lead back to RX and TX', () => {
+    for (const q of ['RS-232', 'RS 232', 'rs232', 'RS-485', 'RS 485', 'rs485']) {
+        assert.deepEqual(search(reglab, q).flatMap(g => g.entries.map(e => e.code)), ['RX / TX'], q);
+    }
+    assert.deepEqual(search(reglab, 'RS-422'), []);
 });
 
 test('the numbered serial and user LEDs on CU 00 051 can be found from the faceplate', () => {
