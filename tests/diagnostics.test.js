@@ -39,6 +39,20 @@ test('SF and bus errors are red across models, but an unlit SF does not match re
     assert.deepEqual(colors(siemens, 'IM1532 ON горит SF не горит'), [['green']]);
 });
 
+test('a green ON on IM 153-2 also finds SF and both BF faults on the same panel', () => {
+    const matches = query => search(siemens, `IM1532 ${query}`).flatMap(g => g.entries);
+    const on = matches('ON горит зелёным');
+    assert.deepEqual(on.map(e => e.code), ['SF', 'BF', 'BF', 'ON']);
+    assert.deepEqual(on, matches('ON горит'));
+    assert.deepEqual(matches('зелёный ON, красный SF').map(e => e.code), ['SF']);
+    assert.deepEqual(matches('горит зеленым ON, мигает красным BF').map(e => e.state),
+        ['ON горит, BF мигает']);
+    assert.deepEqual(matches('ON горит красным'), []);
+    assert.deepEqual(matches('BF горит зелёным'), []);
+    assert.deepEqual(matches('мигает зелёным'), []);
+    assert.deepEqual(matches('горит красным').map(e => e.code), ['SF', 'BF']);
+});
+
 test('SICAM distinguishes the red system ER from yellow board and internal faults', () => {
     assert.deepEqual(colors(siemens, 'SICAM INT жёлтый'), [['yellow']]);
     for (const code of ['W', 'BBD', 'EXT', 'ACT', 'CPY', 'HLT']) {
@@ -63,6 +77,19 @@ test('the observed color belongs to the right lamp in a combination even if its 
         assert.deepEqual(search(reglab, query), [], query);
     }
     assert.deepEqual(search(siemens, 'BATTF красным'), []);
+});
+
+test('a prefix after + describes the next lamp, while a shared plural verb describes both', () => {
+    assert.deepEqual(colors(reglab, 'PF + зелёный RUN'), [['red', 'green']]);
+    assert.deepEqual(colors(reglab, 'PF + красный RUN'), []);
+    assert.deepEqual(colors(reglab, 'RUN+красный PF'), [['red', 'green']]);
+    assert.deepEqual(colors(reglab, 'RUN не горит + красный ERR'), [['off', 'red'], ['off', 'red']]);
+    assert.deepEqual(colors(reglab, 'RUN не горит + мигает красным ERR'), [['off', 'red']]);
+    assert.deepEqual(colors(siemens, 'BATTF не горит + красный BAF'), [['red', 'off']]);
+    assert.deepEqual(colors(siemens, 'IM1532 ON + мигает красным BF'), [['red']]);
+    assert.deepEqual(colors(siemens, 'IM1532 ON + мигает зелёным BF'), []);
+    assert.deepEqual(colors(reglab, 'RUN + ERR горят'), []);
+    assert.deepEqual(colors(siemens, 'DC24V + DC5V мигают'), [['green']]);
 });
 
 test('LINK and RDD flash green even for abnormal conditions, PF flashes red', () => {

@@ -37,18 +37,22 @@ const Diagnostics = (() => {
     function observations(query, codes, values = verbs) {
         const pairs = [];
         for (const phrase of query.split(/[,;](?!\d)/)) {
-            const tokens = words(phrase).filter(t => codes.has(t) || values.has(t));
-            const actions = tokens.filter(t => values.has(t));
-            if (actions.length === 1 && /горят|мигают|моргают|светятся/i.test(phrase)) {
-                for (const id of tokens.filter(t => codes.has(t))) pairs.push([id, actions[0]]);
+            const parts = phrase.split('+').map(part => words(part).filter(t => codes.has(t) || values.has(t)));
+            // В «RUN + ERR горят» глагол общий, а в «PF + зелёный RUN» цвет относится только к RUN.
+            const actions = parts.flat().filter(t => values.has(t));
+            if (actions.length === 1 && (values === verbs || parts.length === 1) &&
+                /горят|мигают|моргают|светятся/i.test(phrase)) {
+                for (const id of parts.flat().filter(t => codes.has(t))) pairs.push([id, actions[0]]);
                 continue;
             }
-            for (let i = 0; i + 1 < tokens.length; i++) {
-                const a = tokens[i], b = tokens[i + 1];
-                if (codes.has(a) && values.has(b)) pairs.push([a, b]);
-                else if (values.has(a) && codes.has(b)) pairs.push([b, a]);
-                else continue;
-                i++;
+            for (const tokens of parts) {
+                for (let i = 0; i + 1 < tokens.length; i++) {
+                    const a = tokens[i], b = tokens[i + 1];
+                    if (codes.has(a) && values.has(b)) pairs.push([a, b]);
+                    else if (values.has(a) && codes.has(b)) pairs.push([b, a]);
+                    else continue;
+                    i++;
+                }
             }
         }
         return pairs;
@@ -62,6 +66,7 @@ const Diagnostics = (() => {
         const pairs = observations(query, codes);
         const colors = terms.filter(term => colorWords.has(term));
         const colorPairs = colors.length ? observations(query, codes, colorWords) : [];
+        const colorVerb = !colorPairs.length && terms.find(term => verbs.has(term));
         const results = [];
         for (const module of modules) {
             if (selected && selected !== module) continue;
@@ -73,14 +78,16 @@ const Diagnostics = (() => {
                 if (entry.indicator) identifiers.push(...labels(entry.indicator));
                 const state = words(entry.state);
                 if (colors.length) {
-                    // Красный ERR рядом с погашенным RUN не подходит под «RUN красный».
-                    const badges = indicatorBadges(module, entry);
-                    const matches = (badge, term) => badge.color?.split('-').includes(colorWords.get(term));
-                    if (!colors.every(term => badges.some(b => matches(b, term)))) return false;
-                    if (!colorPairs.every(([id, term]) => badges.some(b => {
-                        const names = entry.indicator ? identifiers : labels(b.code);
-                        return names.includes(id) && matches(b, term);
-                    }))) return false;
+                    // При «ON горит, BF мигает» зелёный относится к ON, красный — к BF.
+                    // Сопутствующие лампы бывают только в подписи, а не в заголовке.
+                    const lamps = entry.lights ? Object.keys(entry.lights) : entry.code.split(' + ');
+                    const matches = (term, id) => lamps.some(code => {
+                        if (id && !(entry.indicator ? identifiers : labels(code)).includes(id)) return false;
+                        if (entry.lights && colorVerb && !words(entry.lights[code]).includes(colorVerb)) return false;
+                        return lampColor(module, entry, code)?.split('-').includes(colorWords.get(term));
+                    });
+                    if (!colors.every(term => matches(term)) ||
+                        !colorPairs.every(([id, term]) => matches(term, id))) return false;
                 }
                 if (entry.lights && pairs.length) {
                     const actual = Object.entries(entry.lights).map(([id, value]) => [words(id)[0], words(value)[0]]);
@@ -152,12 +159,14 @@ const Diagnostics = (() => {
         return null;
     }
 
+    function lampColor(module, entry, code) {
+        return indicatorColor(entry.lights?.[code] ?? entry.state) ?? module.colors?.[entry.indicator ?? code] ?? null;
+    }
+
     function indicatorBadges(module, entry) {
         // «+» соединяет отдельные лампы. «B1 / B2» — один вариант наблюдения для любой из шин.
         const badges = entry.code.split(' + ').map(code => {
-            const state = entry.lights?.[code] ?? entry.state;
-            const color = indicatorColor(state) ?? module.colors?.[entry.indicator ?? code] ?? null;
-            return {code: entry.title ?? entry.indicator ?? code, color};
+            return {code: entry.title ?? entry.indicator ?? code, color: lampColor(module, entry, code)};
         });
         if (badges.length > 1 && badges.every(b => b.color === badges[0].color)) {
             return [{code: entry.code, color: badges[0].color}];
