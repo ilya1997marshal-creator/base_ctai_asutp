@@ -2,7 +2,7 @@ const Diagnostics = (() => {
     function words(text) {
         return text.toLowerCase().replace(/ё/g, 'е')
             .replace(/в(?=[12](?!\d))/g, 'b')
-            .replace(/\b(b|pw|mb|bf|batt|rack|bus|ifm)[\s–—-]+(\d+f?)\b/g, '$1$2')
+            .replace(/\b(b|pw|mb|lk|rx|tx|ld|bf|batt|rack|bus|ifm)[\s–—-]+(\d+f?)\b/g, '$1$2')
             .replace(/(\d),(\d)/g, '$1.$2')
             .replace(/\bdc\s*(5|24)\s*v\b/g, 'dc$1v')
             .replace(/(\d)\s*(?:гц|hz)/g, '$1гц')
@@ -171,14 +171,22 @@ const Diagnostics = (() => {
         if (badges.length > 1 && badges.every(b => b.color === badges[0].color)) {
             return [{code: entry.code, color: badges[0].color}];
         }
+        // Если известно только мигание, показываем импульс вместо цвета лампы.
+        if (badges.length === 1 && !badges[0].color && words(entry.state).includes('мигает')) {
+            badges[0].flashing = true;
+        }
         return badges;
     }
 
     function appendCodes(label, badges, className) {
-        for (const {code, color} of badges) {
+        for (const {code, color, flashing} of badges) {
             if (label.childElementCount) label.append(' + ');
             const badge = el('span', className, code);
             if (color) badge.dataset.light = color;
+            if (flashing) {
+                badge.classList.add('diag-activity');
+                badge.prepend(icon('signal', 'diag-wave'));
+            }
             label.append(badge);
         }
     }

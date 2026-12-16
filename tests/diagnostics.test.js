@@ -188,6 +188,53 @@ test('blink rates read as flashes per second and remain searchable by manual fre
     assert.match(search(siemens, 'REDF 0.5Hz')[0].entries[0].meaning, /связ/);
 });
 
+test('PP 00 011 power lights are green only when lit, including in color searches', () => {
+    for (const id of ['PWE', 'PWI']) {
+        assert.deepEqual(colors(reglab, id), [['off'], ['green']], id);
+        assert.deepEqual(colors(reglab, `PP00011 ${id} горит зелёным`), [['green']]);
+        assert.deepEqual(colors(reglab, `${id} не горит`), [['off']]);
+        assert.deepEqual(search(reglab, `${id} не горит зелёным`), []);
+        assert.deepEqual(search(reglab, `${id} жёлтый`), []);
+    }
+});
+
+test('CU 00 051 Ethernet activity is green on ports 3 through 6', () => {
+    for (const label of ['Lk', 'Lk3', 'Lk 4', 'LK-5', 'Lk6']) {
+        assert.deepEqual(colors(reglab, `CU00051 ${label} мигает зелёным`), [['green']], label);
+    }
+    assert.deepEqual(search(reglab, 'Lk мигает красным'), []);
+    assert.deepEqual(search(reglab, 'Lk2'), []);
+    assert.deepEqual(search(reglab, 'Lk7'), []);
+});
+
+test('CU 00 051 has no SD indicator for a type II processor', () => {
+    assert.deepEqual(search(reglab, 'CU00051 SD').flatMap(g => g.entries.map(e => e.code)), []);
+});
+
+test('RX and TX on CU 00 051 show activity without guessing a lamp color from a different module', () => {
+    for (const id of ['RX', 'TX']) {
+        const [{module, entries}] = search(reglab, `CU00051 ${id} мигает`);
+        const [badge] = indicatorBadges(module, entries[0]);
+        assert.equal(badge.flashing, true);
+        assert.equal(badge.color, null);
+        for (const color of ['красным', 'зелёным', 'жёлтым']) {
+            assert.deepEqual(search(reglab, `CU00051 ${id} мигает ${color}`), []);
+        }
+    }
+});
+
+test('the numbered serial and user LEDs on CU 00 051 can be found from the faceplate', () => {
+    const serial = search(reglab, 'RX / TX мигает').flatMap(g => g.entries);
+    assert.equal(serial.length, 1);
+    for (const label of ['RX1', 'TX 1', 'RX-2', 'TX2', 'TX RX']) {
+        assert.deepEqual(search(reglab, `CU00051 ${label} мигает`).flatMap(g => g.entries), serial, label);
+    }
+    for (const label of ['LD1', 'LD 2', 'LD-3', 'LD4']) {
+        assert.deepEqual(colors(reglab, label), [['green']], label);
+    }
+    for (const label of ['RX3', 'TX3', 'LD5']) assert.deepEqual(search(reglab, label), []);
+});
+
 test('power indicators distinguish absence from presence and FMR is a button', () => {
     const pp = search(reglab, 'pp00011')[0];
     assert.match(pp.module.description, /питания/);
