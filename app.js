@@ -2057,60 +2057,90 @@ function renderCredentials() {
 }
 
 // ==================== ЧТО ДЕЛАТЬ, ЕСЛИ НЕ РАБОТАЕТ ====================
-let troubleOpen = '';
+let troubleBlock = null;
+
+function troubleSections() {
+    const grid = accessEl('div', 'grid-2 tr-sections');
+    for (const {block, title, count} of Troubles.sections) {
+        const button = accessEl('button', 'tile-btn');
+        button.appendChild(accessEl('span', 'tile-title', title));
+        button.appendChild(accessEl('span', 'row-count', count));
+        button.setAttribute('aria-label', `${title}. Случаев: ${count}`);
+        button.onclick = () => selectTroubleBlock(block);
+        grid.appendChild(button);
+    }
+    return grid;
+}
 
 function troubleItem(t) {
-    const wrap = accessEl('div', 'tr-item' + (troubleOpen === t.id ? ' open' : ''));
-
-    const head = accessEl('button', 'tr-head');
+    const wrap = accessEl('details', 'tr-item');
+    wrap.setAttribute('name', 'trouble');
+    const head = accessEl('summary', 'tr-head');
     const main = accessEl('span', 'tr-main');
+    if (troubleBlock === null) {
+        main.appendChild(accessEl('span', 'tr-unit', Troubles.sections[t.block].title));
+    }
     main.appendChild(accessEl('span', 'tr-title', t.title));
     if (t.summary) main.appendChild(accessEl('span', 'tr-sum', t.summary));
     head.appendChild(main);
     head.appendChild(accessEl('span', 'tr-chev', '›'));
-    head.onclick = function () {
-        troubleOpen = troubleOpen === t.id ? '' : t.id;
-        renderTroubles();
-    };
     wrap.appendChild(head);
 
-    if (troubleOpen === t.id) {
-        const body = accessEl('div', 'tr-body');
-        const ol = accessEl('ol', 'tr-steps');
-        (t.steps || []).forEach(function (s) {
-            ol.appendChild(accessEl('li', '', s));
-        });
-        body.appendChild(ol);
-        if (t.caution) body.appendChild(accessEl('div', 'tr-caution', t.caution));
-        wrap.appendChild(body);
-    }
+    const body = accessEl('div', 'tr-body');
+    const ol = accessEl('ol', 'tr-steps');
+    t.steps.forEach(s => ol.appendChild(accessEl('li', '', s)));
+    body.appendChild(ol);
+    if (t.caution) body.appendChild(accessEl('div', 'tr-caution', t.caution));
+    wrap.appendChild(body);
     return wrap;
 }
 
 function renderTroubles() {
     const list = document.getElementById('trouble-list');
-    if (!list) return;
-
-    const qEl = document.getElementById('trouble-search');
-    const q = ((qEl && qEl.value) || '').trim().toLowerCase();
-    const all = (typeof troublesData !== 'undefined') ? troublesData : [];
-
-    const items = all.filter(function (t) {
-        if (!q) return true;
-        const hay = [t.title, t.summary, t.tags, (t.steps || []).join(' '), t.caution].join(' ').toLowerCase();
-        return hay.indexOf(q) >= 0;
-    });
-
-    list.innerHTML = '';
-    if (!items.length) {
-        const e = accessEl('div', 'duty-empty', 'Ничего не найдено');
-        e.style.padding = '20px 0';
-        list.appendChild(e);
+    const input = document.getElementById('trouble-search');
+    const q = input.value.trim();
+    const items = Troubles.search(q, troubleBlock);
+    document.getElementById('trouble-clear').hidden = !input.value;
+    list.replaceChildren();
+    list.scrollTop = 0;
+    if (troubleBlock === null && !q) {
+        const heading = accessEl('div', 'tr-heading');
+        heading.appendChild(accessEl('h3', '', 'Разделы'));
+        heading.appendChild(accessEl('span', '', `Случаев: ${items.length}`));
+        list.append(heading, troubleSections());
         return;
     }
-    items.forEach(function (t) {
-        list.appendChild(troubleItem(t));
-    });
+    if (!items.length) {
+        const empty = accessEl('div', 'tr-empty', q ? 'Ничего не найдено' : 'Случаев пока нет');
+        if (!q && troubleBlock !== 0) {
+            const button = accessEl('button', 'chip-btn', 'Перейти в «Общие»');
+            button.onclick = () => selectTroubleBlock(0);
+            empty.appendChild(button);
+        }
+        list.appendChild(empty);
+        return;
+    }
+    items.forEach(t => list.appendChild(troubleItem(t)));
+}
+
+function selectTroubleBlock(block) {
+    troubleBlock = block;
+    const input = document.getElementById('trouble-search');
+    const section = Troubles.sections[block];
+    document.getElementById('trouble-scope').hidden = !section;
+    document.getElementById('trouble-section').textContent = section ? section.title : '';
+    input.placeholder = section ? 'Поиск в разделе' : 'Поиск по всем разделам';
+    input.setAttribute('aria-label', section ? `Поиск: ${section.title}` : input.placeholder);
+    input.value = '';
+    renderTroubles();
+    if (section) document.querySelector('#trouble-scope button').focus({preventScroll: true});
+}
+
+function clearTroubleSearch() {
+    const input = document.getElementById('trouble-search');
+    input.value = '';
+    renderTroubles();
+    input.focus();
 }
 
 function openTroubles() {
@@ -2118,7 +2148,8 @@ function openTroubles() {
     if (!m) return;
     m.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
-    renderTroubles();
+    selectTroubleBlock(null);
+    m.querySelector('.icon-btn').focus({preventScroll: true});
 }
 
 function closeTroubles() {
@@ -2126,6 +2157,7 @@ function closeTroubles() {
     if (!m) return;
     m.classList.add('hidden');
     document.body.style.overflow = '';
+    document.getElementById('trouble-btn').focus({preventScroll: true});
 }
 
 // ==================== SERVICE WORKER ====================

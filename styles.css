@@ -1827,15 +1827,79 @@ select.input {
 
 /* ---------- «что делать, если» ---------- */
 
+#trouble-modal .sheet { height: 448px; max-height: 88dvh; }
+#trouble-modal .sheet-head { border: 0; padding: 12px 16px 10px; }
+#trouble-modal .sheet-title { font-size: clamp(15px, 4.5vw, 18px); }
+#trouble-modal .icon-btn { width: 40px; height: 40px; margin-right: -6px; }
+.tr-tools { padding: 0 16px; }
+#trouble-scope:not([hidden]), .tr-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+#trouble-scope {
+    border-top: 1px solid var(--line);
+    margin: -4px 0 8px;
+    font-size: 13px;
+}
+.tr-back {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0;
+    color: var(--acc);
+    font-weight: 500;
+}
+.tr-back svg { width: 17px; }
+#trouble-list { overscroll-behavior: contain; }
+.tr-heading { margin: 0 2px 10px; }
+.tr-heading h3 { font-size: 15px; font-weight: 600; }
+.tr-heading span { font: 12px var(--mono); color: var(--text-2); }
+.tr-sections .tile-btn {
+    justify-content: space-between;
+    padding: 0 clamp(8px, 3vw, 14px);
+    gap: 5px;
+    min-width: 0;
+}
+.tr-sections .tile-btn:first-child { grid-column: 1 / -1; }
+.tr-sections .tile-btn:is(:hover, :focus-visible) { border-color: var(--acc); }
+.tr-sections .tile-title { white-space: normal; font-size: clamp(12.5px, 3.65vw, 14px); }
+.tr-sections .row-count {
+    min-width: 23px;
+    padding: 3px 5px;
+    border-radius: 6px;
+    color: var(--acc);
+    background: var(--acc-soft);
+    text-align: center;
+    font-weight: 500;
+}
+.tr-empty {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 30px 0;
+    color: var(--text-2);
+    font-size: 14px;
+}
+.tr-empty .chip-btn { height: 40px; color: var(--acc); }
+.tr-unit { color: var(--acc); font-size: 12px; font-weight: 500; margin-bottom: 4px; }
+
 .tr-item {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
     margin-bottom: 8px;
     overflow: hidden;
+    overflow-wrap: anywhere;
 }
 
+.tr-head::-webkit-details-marker { display: none; }
 .tr-head {
+    cursor: pointer;
+    list-style: none;
+    outline-offset: -2px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -1858,8 +1922,8 @@ select.input {
 }
 
 .tr-sum {
-    font-size: 11.5px;
-    color: var(--muted);
+    font-size: 12px;
+    color: var(--text-2);
     margin-top: 3px;
 }
 
@@ -1871,7 +1935,7 @@ select.input {
     transition: transform .2s ease;
 }
 
-.tr-item.open .tr-chev {
+.tr-item[open] .tr-chev {
     transform: rotate(90deg);
 }
 
@@ -2035,9 +2099,9 @@ select.input {
 .diag-back { height: 42px; padding: 0; flex: none; color: var(--acc); font-size: 13px; font-weight: 500; }
 .diag-back svg { width: 17px; }
 .diag-selected { font: 500 13px var(--mono); text-align: right; overflow-wrap: anywhere; }
-.diag-field { position: relative; }
-.diag-field > svg { position: absolute; top: 13px; left: 13px; width: 20px; color: var(--text-2); pointer-events: none; }
-.diag-field input {
+.diag-field, .tr-field { position: relative; }
+:is(.diag-field, .tr-field) > svg { position: absolute; top: 13px; left: 13px; width: 20px; color: var(--text-2); pointer-events: none; }
+:is(.diag-field, .tr-field) input {
     height: 46px;
     background: var(--surface);
     border-color: var(--line-2);
@@ -2045,10 +2109,10 @@ select.input {
     padding: 0 42px;
     font-size: 16px;
 }
-.diag-field input::placeholder { color: var(--text-2); font-size: 14px; }
-.diag-field input::-webkit-search-cancel-button { display: none; }
-.diag-clear { position: absolute; right: 0; top: 0; width: 44px; height: 46px; color: var(--text-2); }
-.diag-clear svg { width: 20px; margin: auto; }
+:is(.diag-field, .tr-field) input::placeholder { color: var(--text-2); font-size: 14px; }
+:is(.diag-field, .tr-field) input::-webkit-search-cancel-button { display: none; }
+.diag-clear, #trouble-clear { position: absolute; right: 0; top: 0; width: 44px; height: 46px; color: var(--text-2); }
+.diag-clear svg, #trouble-clear svg { width: 20px; margin: auto; }
 .diag-scroll { padding: 0 16px 18px; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 6px; }
 .diag-shortcuts { gap: 6px; margin-bottom: 12px; }
 .diag-shortcuts button {
