@@ -792,8 +792,25 @@ svg {
     font-size: 10px;
     font-weight: 400;
     color: var(--text-2);
-    height: 26px;
+    height: 38px;
     border-bottom: 1px solid var(--line-2);
+}
+
+.schedule-table thead .schedule-date {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 14px;
+    padding: 0;
+    cursor: pointer;
+    user-select: none;
+}
+
+.schedule-weekday {
+    display: block;
+    margin-top: 1px;
+    font: 400 10px/12px var(--font);
+    color: var(--text-2);
 }
 
 .schedule-fixed .col-name {
@@ -872,21 +889,25 @@ svg {
     background: var(--acc-soft) !important;
 }
 
+.today-header .schedule-weekday {
+    color: inherit;
+    font-weight: 500;
+}
+
 .today-header::after {
     content: '';
     position: absolute;
-    bottom: 3px;
+    bottom: 0;
     left: 50%;
     transform: translateX(-50%);
-    width: 3px;
-    height: 3px;
+    width: 14px;
+    height: 2px;
     border-radius: 1px;
     background: var(--acc);
 }
 
 .holiday-header {
-    color: var(--text-2) !important;
-    background: var(--surface-2) !important;
+    background: var(--surface-2);
 }
 
 .holiday-column {
