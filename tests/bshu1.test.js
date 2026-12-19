@@ -1,5 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
 
 test('operator seating: face both wall displays in the confirmed left-to-right order', async () => {
     const {spots} = await import('../bshu1/stations.mjs');
@@ -37,4 +39,16 @@ test('visible numbers 1 through 9 take priority over partial KKS matches', async
     assert.deepEqual(['1','2','3','4','5','6','7','8','9'].map(n => findSpots(n)[0]?.code),
         ['01CKE11','01CKE01','01CKE02','00CYE19GJ001','01CKE51','00CKE41','00CKE01','00CKE02','01CKE00']);
     assert.deepEqual(findSpots('№ 3').map(s=>s.id),[47]);
+});
+
+test('block 1 sections: the hall follows ranges and is exclusive to unit 1', () => {
+    const data = fs.readFileSync(require.resolve('../data.js'),'utf8');
+    const blocks = vm.runInNewContext(data + '\nblockData');
+    const types = Array.from(blocks.block_1.items, item => item.type);
+    assert.deepEqual(types,['ranges','bshu1']);
+    assert.equal(blocks.block_1.items[1].title,'Расположение АРМ');
+    assert.equal(blocks.block_1.items[1].desc,'БЩУ-1 · Интерактивная 3D-схема');
+    for (const [id,block] of Object.entries(blocks)) {
+        if (id !== 'block_1') assert.ok(!block.items.some(s => s.type === 'bshu1'));
+    }
 });

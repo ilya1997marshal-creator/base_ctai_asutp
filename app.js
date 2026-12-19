@@ -773,6 +773,42 @@ function renderSchedule(monthName) {
 }
 
 // ==================== БЛОКИ И ДИАГНОСТИКА ====================
+function openBshu1(button) {
+    if (document.querySelector('.bshu1-dialog')) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'bshu1-dialog';
+    dialog.setAttribute('aria-label', 'БЩУ-1 · Расположение АРМ');
+    dialog.innerHTML = `
+        <div class="bshu1-loading">
+            <p role="status">Загрузка схемы…</p>
+            <button type="button" class="ghost-btn">Назад к разделам ЭБ1</button>
+        </div>`;
+    const frame = document.createElement('iframe');
+    frame.title = 'Расположение АРМ · БЩУ-1';
+    frame.allowFullscreen = true;
+    frame.dataset.theme = document.body.classList.contains('light-mode') ? 'light' : 'dark';
+    const loading = dialog.querySelector('.bshu1-loading');
+    // The parent keeps its own way out until the frame's controls are wired.
+    dialog.querySelector('button').onclick = () => dialog.close();
+    frame.addEventListener('bshu1-ready', () => {
+        loading.remove();
+        frame.focus();
+    }, {once: true});
+    frame.onload = () => {
+        if (loading.isConnected) loading.querySelector('p').textContent = 'Не удалось открыть схему.';
+    };
+    frame.addEventListener('bshu1-back', () => dialog.close());
+    frame.addEventListener('bshu1-theme', toggleTheme);
+    dialog.onclose = () => {
+        dialog.remove();
+        button.focus({preventScroll: true});
+    };
+    frame.src = './bshu1/index.html';
+    dialog.appendChild(frame);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+}
+
 function openBlockModal(key) {
     const mData = blockData[key] || DiagnosticData[key];
     const modal = document.getElementById('block-modal');
@@ -800,7 +836,18 @@ function openBlockModal(key) {
         list.innerHTML += `<div class="duty-empty" style="padding:36px 0;text-align:center">Раздел пока пуст</div>`;
     } else {
         mData.items.forEach(item => {
-            if (item.type === 'ranges') {
+            if (item.type === 'bshu1') {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'row bshu1-link';
+                button.setAttribute('aria-haspopup', 'dialog');
+                button.innerHTML = `
+                    <span class="row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/><path d="m7.5 4.5 9 5v5" opacity=".65"/></svg></span>
+                    <span class="row-main"><span class="row-title">${item.title}</span><span class="row-meta">${item.desc}</span></span>
+                    <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>`;
+                button.onclick = () => openBshu1(button);
+                list.appendChild(button);
+            } else if (item.type === 'ranges') {
                 const button = document.createElement('button');
                 button.className = 'row ranges-link';
                 button.innerHTML = `
@@ -851,7 +898,7 @@ function openBlockModal(key) {
     }
 
     list.querySelector('.ranges-link')?.focus({preventScroll: true});
-    if (mData.items.length < 2) return;
+    if (mData.items.length < 2 || key === 'block_1') return;
 
     const scrollTopBtn = document.createElement('div');
     scrollTopBtn.className = 'modal-sticky-top';

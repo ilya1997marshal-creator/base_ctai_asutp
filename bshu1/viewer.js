@@ -11,6 +11,7 @@ const rows=[0,1].map(group=>spots.filter(s=>s.group===group).sort((a,b)=>a.x-b.x
 const [operators,wallDesks]=rows;
 const pinOrder=[41,...rows.flatMap(([left,center,right])=>[center,left,right]),80,81];
 const stage=$('stage'), canvas=$('view'), markers=$('markers'), query=$('query');
+const host=window.frameElement;
 const d2r=Math.PI/180;
 const animations=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer,cam,hall,frame,transition,selected=0,highlight=0,mode='all',labels=true;
@@ -543,6 +544,15 @@ function bindGestures(){
     q('[data-mode]').forEach(b=>b.onclick=()=>overview(b.dataset.mode));
 }
 function wireControls(){
+    if(host){
+        $('leave').hidden=false;
+        document.querySelector('.mark').style.display='none';
+        $('leave').onclick=()=>host.dispatchEvent(new Event('bshu1-back'));
+        if(host.dataset.theme==='light'){
+            document.documentElement.classList.add('light');
+            $('theme').innerHTML=icon('moon');
+        }
+    }
     $('tags').onclick=()=>{
         labels=!labels;
         $('tags').setAttribute('aria-pressed',String(labels));
@@ -552,6 +562,7 @@ function wireControls(){
     $('dismiss').onclick=()=>overview('all');
     $('theme').onclick=()=>{
         const light=document.documentElement.classList.toggle('light');
+        host?.dispatchEvent(new Event('bshu1-theme'));
         $('theme').innerHTML=icon(light?'moon':'sun');
         document.querySelector('meta[name=theme-color]').content=light?'#f9fbfd':'#101318';
     };
@@ -567,7 +578,11 @@ function wireControls(){
     };
     document.addEventListener('keydown',e=>{
         if(e.key==='Escape'){
-            if($('find').classList.contains('open'))closeResults();else if(selected)overview('all');
+            if(document.fullscreenElement)return;
+            e.preventDefault();
+            if($('find').classList.contains('open'))closeResults();
+            else if(selected)overview('all');
+            else host?.dispatchEvent(new Event('bshu1-back'));
             return;
         }
         if(e.target===query||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -606,6 +621,7 @@ function fallback(){
 }
 async function start(){
     buildMenu();wireSearch();wireControls();
+    host?.dispatchEvent(new Event('bshu1-ready'));
     await document.fonts.ready;
     if(closed)return;
     newPins();
