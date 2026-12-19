@@ -3,6 +3,37 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
+test('install includes the entire hall and its navigation uses the installed document', async () => {
+    const scope = 'https://example.test/ctai/';
+    const files = ['index.html','hall.css','viewer.js','room.js','stations.mjs','plan.js','fonts.css','three.js','licenses.txt']
+        .map(name => scope + 'bshu1/' + name);
+    const handlers = {};
+    const installed = new Set();
+    const cache = {
+        async addAll(requests) {
+            for (const r of requests) installed.add(r.url);
+        },
+        async match(r) {
+            if (installed.has(r.url)) return new Response('installed hall');
+        },
+        async put() {}
+    };
+    vm.runInNewContext(fs.readFileSync(require.resolve('../sw.js'),'utf8'), {
+        self: {registration:{scope}, addEventListener(name,fn){handlers[name]=fn}, async skipWaiting(){}},
+        URL, Response, Request: class extends Request {
+            constructor(path,init){super(new URL(path,scope),init)}
+        },
+        caches:{open:async()=>cache},
+        fetch:async()=>new Response('incompatible newer page')
+    });
+    await new Promise(resolve=>handlers.install({waitUntil:resolve}));
+    assert.ok(files.every(path => installed.has(path)), 'all offline hall dependencies must be installed');
+    const response = await new Promise(resolve=>handlers.fetch({
+        request:{method:'GET',mode:'navigate',url:files[0]},respondWith:resolve
+    }));
+    assert.equal(await response.text(),'installed hall');
+});
+
 test('a failed navigation or partial upgrade cannot replace the last fully installed offline app', async () => {
     const url = 'https://example.test/ctai/';
     let response, navigate;
