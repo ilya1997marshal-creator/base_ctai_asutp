@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101318">
+<title>БЩУ-1 · Расположение АРМ · ЦТАИ АСУ ТП</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./fonts.css">
+<link rel="stylesheet" href="./hall.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/><path d="m7.5 4.5 9 5v5" opacity=".65"/></symbol>
+    <symbol id="desk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M8 20h8m-4-4v4M3 13h18"/></symbol>
+    <symbol id="plan" viewBox="0 0 24 24"><path d="M9 21H3V3h18v18h-6M3 10h6V3m12 9h-5V7m-7 3v4"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="compress" viewBox="0 0 24 24"><path d="M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+    <symbol id="fit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="orbit" viewBox="0 0 24 24"><path d="M4.6 14.7C2.95 14 2 13.1 2 12c0-2.2 4.5-4 10-4s10 1.8 10 4-4.5 4-10 4H8m3-3-3 3 3 3M12 4v7" /></symbol>
+    <symbol id="two" viewBox="0 0 24 24"><rect x="1" y="5" width="10" height="12" rx="1.4"/><rect x="13" y="5" width="10" height="12" rx="1.4"/></symbol>
+    <symbol id="chair" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="9" rx="2.8"/><path d="M3 12v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2m-9 4v5m-5 0h10"/></symbol>
+    <symbol id="laptop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="1.5"/><path d="M4 16h16l2 3H2z"/></symbol>
+</svg>
+<div id="shell">
+    <header>
+        <div class="brand">
+            <svg viewBox="0 0 34 36" class="mark" aria-hidden="true"><path d="m17 2 14 8v16L17 34 3 26V10Z" fill="currentColor" fill-opacity=".09"/><path d="m3 10 14 8 14-8m-14 8v16M3 18l7 4v8m0-24 14 8v8l-7 4m7-12 7-4"/></svg>
+            <div class="titles"><p>ЦТАИ · АСУ ТП</p><h1>БЩУ-1 <span>Расположение АРМ</span></h1></div>
+        </div>
+        <div class="tools">
+            <button type="button" class="icon" id="search-toggle" aria-label="Найти рабочее место" title="Поиск"><svg><use href="#search"/></svg></button>
+            <div id="find">
+                <svg><use href="#search"/></svg>
+                <input type="search" id="query" placeholder="Найти АРМ или KKS" aria-label="Найти АРМ по названию, номеру или KKS" autocomplete="off" spellcheck="false" autocapitalize="off" aria-controls="results" aria-expanded="false">
+                <kbd>/</kbd>
+                <button type="button" class="icon" id="cancel" aria-label="Закрыть поиск"><svg><use href="#close"/></svg></button>
+                <div id="results" hidden></div>
+            </div>
+            <button type="button" class="icon" id="theme" title="Сменить тему" aria-label="Сменить тему"><svg><use href="#sun"/></svg></button>
+            <button type="button" class="icon" id="full" title="Во весь экран" aria-label="Во весь экран"><svg><use href="#expand"/></svg></button>
+        </div>
+    </header>
+    <main id="stage" aria-label="Макет БЩУ-1">
+        <canvas id="view" tabindex="0" aria-label="3D-модель. Стрелки — вращать, плюс и минус — менять масштаб, 0 — вернуть общий вид. Ниже список рабочих мест."></canvas>
+        <div id="markers"><svg id="leaders" aria-hidden="true"></svg></div>
+        <div id="tip" hidden></div>
+        <div class="toolbar">
+            <span id="flat-notice" hidden>БЩУ-1 · План сверху</span>
+            <div class="modes" role="group" aria-label="Ракурс">
+                <button type="button" data-mode="all" aria-pressed="true"><svg><use href="#cube"/></svg>Весь зал</button>
+                <button type="button" data-mode="unit" aria-pressed="false"><svg><use href="#desk"/></svg>ЭБ1</button>
+                <button type="button" data-mode="top" aria-pressed="false"><svg><use href="#plan"/></svg>Сверху</button>
+            </div>
+            <button type="button" id="tags" title="Показать или скрыть метки" aria-label="Метки на схеме" aria-pressed="true"><svg><use href="#pin"/></svg><span>Метки</span></button>
+        </div>
+        <div class="magnify">
+            <button type="button" class="icon" id="closer" aria-label="Приблизить" title="Приблизить"><svg><use href="#plus"/></svg></button>
+            <button type="button" class="icon" id="farther" aria-label="Отдалить" title="Отдалить"><svg><use href="#minus"/></svg></button>
+            <button type="button" class="icon" id="reset" aria-label="Вернуть общий вид" title="Вернуть общий вид"><svg><use href="#fit"/></svg></button>
+        </div>
+        <div id="hint"><svg><use href="#orbit"/></svg><span class="mouse">Потяните, чтобы повернуть <b>·</b> Колесо — масштаб</span><span class="touch">Поворот одним пальцем · Масштаб двумя</span></div>
+        <div id="busy" role="status">Загрузка макета…</div>
+    </main>
+    <footer id="dock">
+        <section id="catalog" aria-label="Рабочие места ЭБ1">
+            <div class="mobile-title">Рабочие места ЭБ1 <span>По плану БЩУ-1</span></div>
+            <div id="groups"></div>
+        </section>
+        <section id="detail" hidden aria-label="Выбранное место">
+            <div id="summary" aria-live="polite">
+                <div class="overline" id="kind"></div>
+                <h2><span id="name"></span><code id="kks"></code></h2>
+                <p id="where"></p>
+            </div>
+            <div class="navigate">
+                <button type="button" id="prev" class="icon" title="Предыдущее место" aria-label="Предыдущее место"><svg><use href="#chevron"/></svg></button>
+                <button type="button" id="next" class="icon" title="Следующее место" aria-label="Следующее место"><svg><use href="#chevron"/></svg></button>
+                <button type="button" id="dismiss" class="icon" title="Вернуться к списку" aria-label="Вернуться к списку"><svg><use href="#close"/></svg></button>
+            </div>
+        </section>
+    </footer>
+</div>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>
