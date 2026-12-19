@@ -416,9 +416,10 @@ function updateVersionNumber() {
     if (el && !el.textContent.trim()) el.textContent = 'V107';
 }
 
+const MONTH_NAMES = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+
 function getMonthName(monthIndex) {
-    const months = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
-    return months[monthIndex];
+    return MONTH_NAMES[monthIndex];
 }
 
 function updateCurrentDateDisplay() {
@@ -654,20 +655,36 @@ function attachScheduleEvents() {
     });
 }
 
-/** Январь–март относятся к следующему году: сезон 2026/2027. */
-function scheduleYearFor(monthName) {
-    const idx = ["Январь","Февраль","Март"].indexOf(monthName);
-    if (idx >= 0) return 2027;
-    const now = getNowKrasnoyarsk();
-    return now.getFullYear();
+function scheduleCalendar(monthName, today = new Date()) {
+    const month = MONTH_NAMES.indexOf(monthName);
+    // В списке месяцы одного графика: апрель 2026 — март 2027.
+    const year = month < 3 ? 2027 : 2026;
+    const holidays = year === 2027 ? holidays2027 : holidays2026;
+    const current = today.getFullYear() === year && today.getMonth() === month;
+    const weekdays = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+    const fullDate = new Intl.DateTimeFormat('ru-RU', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    });
+    // День недели и ключ праздника должны относиться к одной календарной дате.
+    const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const days = Array.from({length}, (_, index) => {
+        const day = index + 1;
+        const date = new Date(Date.UTC(year, month, day));
+        const dow = date.getUTCDay();
+        return {
+            day, weekday: weekdays[dow], label: fullDate.format(date),
+            isToday: current && day === today.getDate(),
+            isHoliday: dow === 0 || dow === 6 || holidays.includes(date.toISOString().slice(0, 10))
+        };
+    });
+    return {year, days};
 }
-
 
 function renderSchedule(monthName) {
     const display = document.getElementById('current-month-display');
     const viewport = document.getElementById('schedule-viewport');
-    const schedYear = scheduleYearFor(monthName);
-    if(display) display.textContent = monthName + " " + schedYear;
+    const {year, days} = scheduleCalendar(monthName);
+    if(display) display.textContent = monthName + " " + year;
     if(!viewport) return;
 
     localStorage.setItem('lastSelectedMonth', monthName);
@@ -676,21 +693,6 @@ function renderSchedule(monthName) {
     if (!data) {
         viewport.innerHTML = `<div class="py-20 text-center opacity-20 font-black uppercase">Нет данных</div>`;
         return;
-    }
-
-    const today = new Date();
-    const currentMonthName = getMonthName(today.getMonth());
-    const isCurrent = (monthName === currentMonthName);
-    const curDay = today.getDate();
-    const year = schedYear;
-    
-    const daysInMonth = new Date(year, ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"].indexOf(monthName) + 1, 0).getDate();
-
-    function isWeekendOrHoliday(day) {
-        const date = new Date(year, ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"].indexOf(monthName), day);
-        const dayOfWeek = date.getDay();
-        const dateString = date.toISOString().split('T')[0];
-        return (dayOfWeek === 0 || dayOfWeek === 6) || (year === 2027 ? holidays2027 : holidays2026).includes(dateString);
     }
 
     const hourMap = { 'A': '8', 'B': '5', 'C': '10', 'E': '9' };
@@ -704,20 +706,18 @@ function renderSchedule(monthName) {
     fixedHtml += `</tbody></table></div>`;
 
     let scrollHtml = `<div class="schedule-scroll"><table class="schedule-table"><thead><tr>`;
-    for(let d=1; d<=daysInMonth; d++) {
-        const isToday = isCurrent && d === curDay;
-        const isHoliday = isWeekendOrHoliday(d);
-        scrollHtml += `<th class="${isToday ? 'today-header' : ''} ${isHoliday ? 'holiday-header' : ''}">${d}</th>`;
+    for (const {day, weekday, label, isToday, isHoliday} of days) {
+        scrollHtml += `<th scope="col" title="${label}" aria-label="${label}"
+            class="schedule-date ${isToday ? 'today-header' : ''} ${isHoliday ? 'holiday-header' : ''}">
+            ${day}<span class="schedule-weekday">${weekday}</span></th>`;
     }
     scrollHtml += `<th class="col-stat">СМ.</th><th class="col-stat">ЧАС.</th></tr></thead><tbody>`;
 
     data.forEach((p, idx) => {
         let shiftsCount = 0, hours = 0;
         scrollHtml += `<tr data-row-index="${idx}">`;
-        for(let d=1; d<=daysInMonth; d++) {
-            const s = p.shifts[d-1] || '';
-            const isToday = isCurrent && d === curDay;
-            const isHoliday = isWeekendOrHoliday(d);
+        for (const {day, isToday, isHoliday} of days) {
+            const s = p.shifts[day-1] || '';
 
             // === НОВЫЙ БЛОК: обработка больничного ===
             if (s === 'Б') {
@@ -759,13 +759,14 @@ function renderSchedule(monthName) {
         }
     });
 
-    if (isCurrent) {
-        setTimeout(() => {
-            const todayHeader = viewport.querySelector('.today-header');
-            if (todayHeader) {
-                todayHeader.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-            }
-        }, 100);
+    const todayHeader = viewport.querySelector('.today-header');
+    if (todayHeader?.offsetWidth) {
+        // Прокручиваем на целые столбцы, чтобы слева читалась первая дата.
+        const scroll = viewport.querySelector('.schedule-scroll');
+        const width = todayHeader.offsetWidth;
+        const before = Math.floor(scroll.clientWidth / (2 * width));
+        const first = Math.max(0, todayHeader.cellIndex - before);
+        scroll.scrollTo({left: first * width, behavior: 'smooth'});
     }
     
     applySelectionStyles();
