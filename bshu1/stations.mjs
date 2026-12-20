@@ -33,6 +33,11 @@ const normalize = value => value.toLowerCase().replace(/ё/g,'е').replace(/[^a-
 const similar = {с:'c',е:'e',к:'k',у:'y',о:'o',х:'x',а:'a'};
 
 export function findSpots(query) {
+    // «№» явно задаёт номер на схеме, а не фрагмент кода оборудования.
+    if (query.trimStart().startsWith('№')) {
+        const number = query.trim().slice(1).trim();
+        return spots.filter(s => String(s.number) === number);
+    }
     const text = normalize(query);
     if (!text) return query.trim() ? [] : spots;
     const kks = text.replace(/[секуоха]/g, c => similar[c]);

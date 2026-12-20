@@ -445,7 +445,7 @@ function pick(x,y){
     if(!hall||!frame)return 0;
     const r=new THREE.Raycaster();
     r.setFromCamera({x:x/W*2-1,y:1-y/H*2},cam);
-    return hall.pick(r.ray,()=>true);
+    return hall.pick(r.ray);
 }
 function manualView(){
     $('hint').hidden=true;

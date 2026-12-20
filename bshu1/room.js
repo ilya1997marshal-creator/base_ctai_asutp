@@ -384,11 +384,12 @@ export function createHall() {
     scene.add(hemi,keyLight,accent);
     const limits=bounds.concat(wallPoints.map(([x,z])=>point(X(x),2.88,Z(z))),
         [point(X(516),1.54,Z(473)),point(X(1868),1.54,Z(473)),point(X(516),-.5,Z(615)),point(X(1868),-.5,Z(736))]);
-    function pick(ray,visible){
+    function pick(ray){
         let best=Infinity, id=0;
         const point=new THREE.Vector3();
         for (const [i,t] of targets){
-            if(!visible(i))continue;
+            // From behind the wall, the monitors are visible through its cutaway.
+            if(i===tv.id&&!movingWall.visible)continue;
             const hit=ray.clone().applyMatrix4(t.inv).intersectBox(t.box,point);
             if(hit){
                 const dist=hit.applyMatrix4(t.local).distanceTo(ray.origin);

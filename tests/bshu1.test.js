@@ -41,6 +41,15 @@ test('visible numbers 1 through 9 take priority over partial KKS matches', async
     assert.deepEqual(findSpots('№ 3').map(s=>s.id),[47]);
 });
 
+test('explicit place numbers cannot select unrelated stations via a KKS suffix', async () => {
+    const {findSpots} = await import('../bshu1/stations.mjs');
+    for (const q of ['№ 41','№ 51','№ 0','№ 11','№ 10','№ 01CKE51']) {
+        assert.deepEqual(findSpots(q).map(s=>s.number), [], q);
+    }
+    assert.deepEqual(findSpots('№ 5').map(s=>s.code), ['01CKE51']);
+    assert.deepEqual(findSpots('CKE51').map(s=>s.number), [5]);
+});
+
 test('block 1 sections: the hall follows ranges and is exclusive to unit 1', () => {
     const data = fs.readFileSync(require.resolve('../data.js'),'utf8');
     const blocks = vm.runInNewContext(data + '\nblockData');
