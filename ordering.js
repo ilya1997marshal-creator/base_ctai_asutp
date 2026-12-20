@@ -38,6 +38,8 @@ const OrderingWidget = (() => {
         let resultShown = false;
         let destroyed = false;
         let drag = null;
+        const slotElements = new Map();
+        const chipElements = new Map();
 
         container.innerHTML = '';
         container.classList.remove('hidden');
@@ -63,13 +65,13 @@ const OrderingWidget = (() => {
             feedback.textContent = text;
         }
 
-        function cleanupDrag() {
+        function cancelDrag(restore) {
             if (!drag) return;
             const current = drag;
             drag = null;
             if (current.frame) cancelAnimationFrame(current.frame);
             for (const [type, listener] of current.listeners) {
-                current.chip.removeEventListener(type, listener);
+                window.removeEventListener(type, listener);
             }
             try {
                 if (current.chip.hasPointerCapture && current.chip.hasPointerCapture(current.pointerId)) {
@@ -79,12 +81,18 @@ const OrderingWidget = (() => {
             if (current.ghost) current.ghost.remove();
             current.chip.classList.remove('is-dragging');
             list.classList.remove('is-sorting');
-            list.querySelectorAll('.order-slot.is-drop-target').forEach(slot => slot.classList.remove('is-drop-target'));
+            list.querySelectorAll('.order-slot').forEach(slot => slot.classList.remove('is-dragging-slot', 'is-drop-target'));
+            if (restore && current.started && current.changed && !destroyed) {
+                order = current.originOrder.slice();
+                renderList();
+            }
         }
 
         function renderList(focusOption) {
             if (destroyed) return;
             list.innerHTML = '';
+            slotElements.clear();
+            chipElements.clear();
             order.forEach((optionIndex, position) => {
                 const slot = document.createElement('li');
                 slot.className = 'order-slot';
@@ -119,6 +127,8 @@ const OrderingWidget = (() => {
                 }
                 slot.append(chip);
                 list.append(slot);
+                slotElements.set(optionIndex, slot);
+                chipElements.set(optionIndex, chip);
             });
 
             if (focusOption !== undefined && focusOption !== null) {
@@ -142,13 +152,32 @@ const OrderingWidget = (() => {
             return best;
         }
 
-        function updateDropTarget(clientY) {
-            if (!drag) return;
-            const target = nearestSlot(clientY);
-            drag.target = target;
-            list.querySelectorAll('.order-slot').forEach((slot, index) => {
-                slot.classList.toggle('is-drop-target', index === target && target !== drag.from && drag.started);
+        function paintPreview(preview) {
+            preview.forEach((optionIndex, position) => {
+                const slot = slotElements.get(optionIndex);
+                if (!slot) return;
+                slot.dataset.rank = String(position + 1);
+                const rank = slot.querySelector('.order-rank');
+                if (rank) rank.textContent = String(position + 1);
+                const chip = slot.querySelector('.order-chip');
+                if (chip) chip.setAttribute('aria-label', labelFor(optionIndex, position + 1));
+                list.appendChild(slot);
             });
+        }
+
+        function sameOrder(a, b) {
+            return a.length === b.length && a.every((value, index) => value === b[index]);
+        }
+
+        function updateDropTarget(clientY) {
+            if (!drag || !drag.started) return;
+            const target = nearestSlot(clientY);
+            const preview = moveItem(drag.originOrder, drag.from, target);
+            drag.target = target;
+            if (sameOrder(preview, drag.previewOrder)) return;
+            drag.previewOrder = preview;
+            drag.changed = !sameOrder(preview, drag.originOrder);
+            paintPreview(preview);
         }
 
         function autoScrollTick() {
@@ -179,6 +208,8 @@ const OrderingWidget = (() => {
             drag.started = true;
             drag.chip.classList.add('is-dragging');
             list.classList.add('is-sorting');
+            const draggedSlot = slotElements.get(drag.optionIndex);
+            if (draggedSlot) draggedSlot.classList.add('is-dragging-slot');
             const rect = drag.chip.getBoundingClientRect();
             drag.width = rect.width;
             drag.height = rect.height;
@@ -212,15 +243,14 @@ const OrderingWidget = (() => {
             updateDropTarget(event.clientY);
         }
 
-        function finishDrag(event, commit) {
+        function finishDrag(event) {
             if (!drag || event.pointerId !== drag.pointerId) return;
             const current = drag;
-            cleanupDrag();
-            if (commit && current.started && current.target !== current.from) {
-                order = moveItem(order, current.from, current.target);
-                renderList(current.optionIndex);
-                announce(`«${options[current.optionIndex]}» — позиция ${order.indexOf(current.optionIndex) + 1} из ${count}`);
-            }
+            cancelDrag(false);
+            if (!current.started || !current.changed) return;
+            order = current.previewOrder.slice();
+            renderList(current.optionIndex);
+            announce(`«${options[current.optionIndex]}» — позиция ${order.indexOf(current.optionIndex) + 1} из ${count}`);
         }
 
         function beginDrag(event, optionIndex, chip) {
@@ -235,6 +265,9 @@ const OrderingWidget = (() => {
                 chip,
                 optionIndex,
                 from,
+                originOrder: order.slice(),
+                previewOrder: order.slice(),
+                changed: false,
                 startX: event.clientX,
                 startY: event.clientY,
                 lastX: event.clientX,
@@ -250,12 +283,13 @@ const OrderingWidget = (() => {
                 listeners: []
             };
             const move = e => onDragMove(e);
-            const up = e => finishDrag(e, true);
+            const up = e => finishDrag(e);
             const cancel = e => {
-                if (drag && e.pointerId === drag.pointerId) cleanupDrag();
+                if (drag && e.pointerId === drag.pointerId) cancelDrag(true);
             };
-            current.listeners = [['pointermove', move], ['pointerup', up], ['pointercancel', cancel], ['lostpointercapture', cancel]];
-            for (const [type, listener] of current.listeners) chip.addEventListener(type, listener);
+            const blur = () => cancelDrag(true);
+            current.listeners = [['pointermove', move], ['pointerup', up], ['pointercancel', cancel], ['blur', blur]];
+            for (const [type, listener] of current.listeners) window.addEventListener(type, listener);
             drag = current;
             try {
                 chip.setPointerCapture(event.pointerId);
@@ -275,7 +309,7 @@ const OrderingWidget = (() => {
 
         function showResult(correctOrder) {
             if (destroyed) return;
-            cleanupDrag();
+            cancelDrag(true);
             locked = true;
             resultShown = true;
             const solution = normalizeOrder(correctOrder, count);
@@ -311,7 +345,7 @@ const OrderingWidget = (() => {
 
         function destroy() {
             if (destroyed) return;
-            cleanupDrag();
+            cancelDrag(false);
             destroyed = true;
             container.innerHTML = '';
         }

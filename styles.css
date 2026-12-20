@@ -1278,15 +1278,9 @@ svg {
     justify-content: center;
 }
 
-.order-slot[data-rank="1"] { width: 72%; }
-.order-slot[data-rank="2"] { width: 79%; }
-.order-slot[data-rank="3"] { width: 86%; }
-.order-slot[data-rank="4"] { width: 93%; }
-.order-slot[data-rank="5"] { width: 100%; }
-
 .order-chip {
     width: 100%;
-    min-height: 48px;
+    min-height: 64px;
     display: flex;
     align-items: center;
     gap: 9px;
@@ -1363,7 +1357,16 @@ svg {
     fill: currentColor;
 }
 
-.order-chip.is-dragging { opacity: .28; }
+.order-chip.is-dragging {
+    opacity: .34;
+    border-style: dashed;
+    border-color: var(--acc);
+    background: var(--acc-soft);
+    box-shadow: inset 0 0 0 1px var(--acc-soft);
+}
+
+.order-slot.is-dragging-slot .order-rank { opacity: .45; }
+.order-slot.is-dragging-slot .order-grip { opacity: .25; }
 .order-pyramid.is-sorting .order-chip:not(.is-dragging) { transition: none; }
 
 .order-slot.is-drop-target .order-chip {
@@ -1430,12 +1433,7 @@ svg {
 }
 
 @media (max-width: 360px) {
-    .order-slot[data-rank="1"] { width: 80%; }
-    .order-slot[data-rank="2"] { width: 84%; }
-    .order-slot[data-rank="3"] { width: 90%; }
-    .order-slot[data-rank="4"] { width: 95%; }
-    .order-slot[data-rank="5"] { width: 100%; }
-    .order-chip { gap: 7px; padding: 7px 10px 7px 7px; min-height: 46px; }
+    .order-chip { gap: 7px; padding: 7px 10px 7px 7px; }
     .order-rank { width: 25px; height: 25px; font-size: 10.5px; }
     .order-text { font-size: 12.5px; }
 }
