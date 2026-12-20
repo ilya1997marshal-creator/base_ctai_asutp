@@ -5,7 +5,7 @@
  * отдаётся сохранённая копия страницы.
  */
 
-const CACHE_NAME = 'ctai-base-v56';
+const CACHE_NAME = 'ctai-base-v57';
 const OFFLINE_PAGE = './index.html';
 const HALL_PAGE = './bshu1/index.html';
 const HALL_URL = new URL(HALL_PAGE, self.registration.scope).href;
@@ -34,6 +34,8 @@ const CORE = [
   './questions.js',
   './questions-fire.js',
   './questions-labor.js',
+  './questions-prof.js',
+  './ordering.js',
   './credentials.js',
   './manifest.json',
   './apple-touch-icon.png'
