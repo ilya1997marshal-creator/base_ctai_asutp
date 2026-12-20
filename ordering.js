@@ -49,9 +49,11 @@ const OrderingWidget = (() => {
         const feedback = document.createElement('div');
         feedback.className = 'order-feedback';
         feedback.id = (config.idPrefix || 'order') + '-feedback';
-        feedback.setAttribute('role', 'status');
-        feedback.setAttribute('aria-live', 'polite');
-        container.append(list, feedback);
+        const status = document.createElement('div');
+        status.className = 'order-status sr-only';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        container.append(list, feedback, status);
 
         const gripSvg = '<svg viewBox="0 0 12 18" aria-hidden="true"><circle cx="3" cy="3" r="1.4"/><circle cx="9" cy="3" r="1.4"/><circle cx="3" cy="9" r="1.4"/><circle cx="9" cy="9" r="1.4"/><circle cx="3" cy="15" r="1.4"/><circle cx="9" cy="15" r="1.4"/></svg>';
 
@@ -60,9 +62,7 @@ const OrderingWidget = (() => {
         }
 
         function announce(text) {
-            if (resultShown) return;
-            feedback.className = 'order-feedback';
-            feedback.textContent = text;
+            status.textContent = resultShown ? '' : text;
         }
 
         function cancelDrag(restore) {
@@ -321,6 +321,7 @@ const OrderingWidget = (() => {
                 slot.classList.toggle('is-correct', correctHere);
                 slot.classList.toggle('is-wrong', !correctHere);
             });
+            status.textContent = '';
             feedback.textContent = '';
             feedback.className = `order-feedback ${ok ? 'is-ok' : 'is-bad'}`;
             if (ok) {
