@@ -11,6 +11,7 @@ let testFinished = false;
 let selectedTestQuestions = allQuestions;
 let answerRevealed = false;
 let lastExamQuestions = [];
+let orderingWidget = null;
 
 // ==================== ПОЛЬЗОВАТЕЛЬ И ПРОГРЕСС ====================
 let currentUser = null;
@@ -114,7 +115,7 @@ function getProgressPercent(testKey) {
 }
 
 function updateProgressBars() {
-    const tests = ['pte', 'fire', 'labor'];
+    const tests = ['pte', 'fire', 'labor', 'prof'];
     tests.forEach(key => {
         const bar = document.getElementById(`${key}-progress-bar`);
         const text = document.getElementById(`${key}-progress-text`);
@@ -1548,14 +1549,46 @@ function shuffleArray(arr) {
     return arr;
 }
 
+function getExamSize(questions) {
+    return typeof profQuestions !== 'undefined' && questions === profQuestions ? 15 : 20;
+}
+
+function getTestKey(questions) {
+    if (typeof profQuestions !== 'undefined' && questions === profQuestions) return 'prof';
+    if (typeof fireSafetyQuestions !== 'undefined' && questions === fireSafetyQuestions) return 'fire';
+    if (typeof laborProtectionQuestions !== 'undefined' && questions === laborProtectionQuestions) return 'labor';
+    return 'pte';
+}
+
+function isTestAnswerCorrect(question, selected) {
+    const picks = Array.isArray(selected) ? selected : [];
+    if (question.ordering) return arraysEqual(picks, question.correctOrder);
+    return arraysEqual(
+        [...picks].sort((a, b) => a - b),
+        [...question.correct].sort((a, b) => a - b)
+    );
+}
+
+function destroyOrderingWidget() {
+    if (orderingWidget) {
+        orderingWidget.destroy();
+        orderingWidget = null;
+    }
+    const container = document.getElementById('ordering-container');
+    if (container) container.classList.add('hidden');
+}
+
 function showModeSelector() {
+    destroyOrderingWidget();
     document.getElementById('test-list-screen').classList.add('hidden');
     document.getElementById('test-mode-selector').classList.remove('hidden');
     document.getElementById('test-runner').classList.add('hidden');
     document.getElementById('test-results').classList.add('hidden');
+    document.getElementById('exam-mode-sub').textContent = `${getExamSize(selectedTestQuestions)} случайных вопросов, до 2 ошибок`;
 }
 
 function backToTestList() {
+    destroyOrderingWidget();
     document.getElementById('test-list-screen').classList.remove('hidden');
     document.getElementById('test-mode-selector').classList.add('hidden');
     document.getElementById('test-runner').classList.add('hidden');
@@ -1566,11 +1599,13 @@ function backToTestList() {
 function startExamMode() {
     testMode = 'exam';
     const shuffled = shuffleArray([...selectedTestQuestions]);
-    currentQuestions = shuffled.slice(0, 20);
+    currentQuestions = shuffled.slice(0, getExamSize(selectedTestQuestions));
     lastExamQuestions = [...currentQuestions];
     userAnswers = {};
     currentIndex = 0;
     testFinished = false;
+    answerRevealed = false;
+    destroyOrderingWidget();
     showTestRunner();
     renderQuestion();
 }
@@ -1581,6 +1616,8 @@ function startAllMode() {
     userAnswers = {};
     currentIndex = 0;
     testFinished = false;
+    answerRevealed = false;
+    destroyOrderingWidget();
     showTestRunner();
     renderQuestion();
 }
@@ -1596,6 +1633,7 @@ function showTestRunner() {
 
 function exitTest() {
     if (confirm('Выйти из теста? Прогресс будет потерян.')) {
+        destroyOrderingWidget();
         document.getElementById('test-mode-selector').classList.remove('hidden');
         document.getElementById('test-runner').classList.add('hidden');
         document.getElementById('test-results').classList.add('hidden');
@@ -1611,30 +1649,47 @@ function renderQuestion() {
     document.getElementById('question-text').textContent = q.text;
     
     const hintEl = document.getElementById('multiple-hint');
-    if (q.multiple) {
-        const count = q.correct.length;
-        hintEl.textContent = `Выберите ${count} верных ${count === 1 ? 'утверждение' : (count < 5 ? 'утверждения' : 'утверждений')}`;
-    } else {
-        hintEl.textContent = '';
-    }
-    
     const container = document.getElementById('options-container');
-    const saved = userAnswers[q.id] || [];
-    const isMultiple = q.multiple;
-    
-    let html = '';
-    q.options.forEach((opt, idx) => {
-        const checked = saved.includes(idx) ? 'checked' : '';
-        const disabledAttr = (testMode === 'all' && answerRevealed) || testMode === 'review' ? 'disabled' : '';
-        const type = isMultiple ? 'checkbox' : 'radio';
-        html += `
-            <label>
-                <input type="${type}" name="option" value="${idx}" ${checked} ${disabledAttr}>
-                <span>${opt}</span>
-            </label>
-        `;
-    });
-    container.innerHTML = html;
+    const orderingContainer = document.getElementById('ordering-container');
+    destroyOrderingWidget();
+
+    if (q.ordering) {
+        hintEl.textContent = 'Перетащите овалы сверху вниз: верхний — шаг 1. Можно использовать стрелки ↑ и ↓.';
+        container.innerHTML = '';
+        container.classList.add('hidden');
+        orderingContainer.classList.remove('hidden');
+        orderingWidget = OrderingWidget.create(orderingContainer, {
+            options: q.options,
+            order: userAnswers[q.id],
+            locked: testMode === 'review' || (testMode === 'all' && answerRevealed),
+            correctOrder: q.correctOrder,
+            idPrefix: 'prof-order'
+        });
+    } else {
+        if (q.multiple) {
+            const count = q.correct.length;
+            hintEl.textContent = `Выберите ${count} верных ${count === 1 ? 'утверждение' : (count < 5 ? 'утверждения' : 'утверждений')}`;
+        } else {
+            hintEl.textContent = '';
+        }
+        container.classList.remove('hidden');
+        const saved = userAnswers[q.id] || [];
+        const isMultiple = q.multiple;
+
+        let html = '';
+        q.options.forEach((opt, idx) => {
+            const checked = saved.includes(idx) ? 'checked' : '';
+            const disabledAttr = (testMode === 'all' && answerRevealed) || testMode === 'review' ? 'disabled' : '';
+            const type = isMultiple ? 'checkbox' : 'radio';
+            html += `
+                <label>
+                    <input type="${type}" name="option" value="${idx}" ${checked} ${disabledAttr}>
+                    <span>${opt}</span>
+                </label>
+            `;
+        });
+        container.innerHTML = html;
+    }
     
     if (testMode === 'all' && answerRevealed) {
         highlightAnswers(q);
@@ -1702,6 +1757,10 @@ function revealAnswer() {
 }
 
 function highlightAnswers(q) {
+    if (q.ordering) {
+        if (orderingWidget) orderingWidget.showResult(q.correctOrder);
+        return;
+    }
     const selected = userAnswers[q.id] || [];
     const container = document.getElementById('options-container');
     const labels = container.querySelectorAll('label');
@@ -1719,6 +1778,11 @@ function highlightAnswers(q) {
 
 function saveCurrentAnswer() {
     const q = currentQuestions[currentIndex];
+    if (!q) return;
+    if (q.ordering) {
+        userAnswers[q.id] = orderingWidget ? orderingWidget.getOrder() : [];
+        return;
+    }
     const container = document.getElementById('options-container');
     const inputs = container.querySelectorAll('input[type="checkbox"], input[type="radio"]');
     const selected = [];
@@ -1759,15 +1823,11 @@ function finishTest() {
         const mistakes = [];
         currentQuestions.forEach(q => {
             const selected = userAnswers[q.id] || [];
-            const isCorrect = arraysEqual(selected.sort(), q.correct.sort());
-            if (isCorrect) correctCount++;
+            if (isTestAnswerCorrect(q, selected)) correctCount++;
             else mistakes.push(q.id);
         });
         const total = currentQuestions.length;
-        
-        let testKey = 'pte';
-        if (selectedTestQuestions === fireSafetyQuestions) testKey = 'fire';
-        else if (selectedTestQuestions === laborProtectionQuestions) testKey = 'labor';
+        const testKey = getTestKey(selectedTestQuestions);
         
         saveTestResult(testKey, testMode, correctCount, total);
         
@@ -2402,6 +2462,14 @@ window.onload = () => {
             return;
         }
         selectedTestQuestions = laborProtectionQuestions;
+        showModeSelector();
+    });
+    document.getElementById('prof-test-btn').addEventListener('click', () => {
+        if (!currentUser || currentUser === 'Ученик') {
+            openUserSelection();
+            return;
+        }
+        selectedTestQuestions = profQuestions;
         showModeSelector();
     });
     document.getElementById('back-to-test-list').addEventListener('click', backToTestList);

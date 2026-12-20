@@ -34,6 +34,39 @@ test('install includes the entire hall and its navigation uses the installed doc
     assert.equal(await response.text(),'installed hall');
 });
 
+test('install includes the professional question bank and ordering widget', async () => {
+    const scope = 'https://example.test/ctai/';
+    const files = ['questions-prof.js', 'ordering.js'].map(name => scope + name);
+    const handlers = {};
+    const installed = new Set();
+    const cache = {
+        async addAll(requests) {
+            for (const r of requests) installed.add(r.url);
+        },
+        async match(r) {
+            if (installed.has(r.url)) return new Response('cached from install');
+        },
+        async put() {}
+    };
+    vm.runInNewContext(fs.readFileSync(require.resolve('../sw.js'), 'utf8'), {
+        self: {registration: {scope}, addEventListener(name, fn) { handlers[name] = fn; }, async skipWaiting() {}},
+        URL, Response, Request: class extends Request {
+            constructor(path, init) { super(new URL(path, scope), init); }
+        },
+        caches: {open: async () => cache},
+        fetch: async () => { throw new Error('offline'); }
+    });
+    await new Promise(resolve => handlers.install({waitUntil: resolve}));
+    assert.ok(files.every(path => installed.has(path)), 'new test files must be in CORE');
+    for (const url of files) {
+        const response = await new Promise(resolve => handlers.fetch({
+            request: {method: 'GET', mode: 'cors', url, cache: 'default'},
+            respondWith: resolve
+        }));
+        assert.equal(await response.text(), 'cached from install');
+    }
+});
+
 test('a failed navigation or partial upgrade cannot replace the last fully installed offline app', async () => {
     const url = 'https://example.test/ctai/';
     let response, navigate;

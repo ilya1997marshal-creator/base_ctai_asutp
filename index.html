@@ -219,6 +219,14 @@
                         <span class="test-bar"><i id="labor-progress-bar"></i></span>
                     </span>
                 </button>
+                <button id="prof-test-btn" class="test-row">
+                    <span class="test-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.4v5.1c0 4.3 2.9 7.3 7.5 9 4.6-1.7 7.5-4.7 7.5-9V6.4z"/><path d="M9 11h6M9 14.5h4"/></svg></span>
+                    <span class="test-body">
+                        <span class="test-name">Профкомпетенции АСУ ТП</span>
+                        <span class="test-meta">АСУ ТП · <span id="prof-progress-text">Нет попыток</span></span>
+                        <span class="test-bar"><i id="prof-progress-bar"></i></span>
+                    </span>
+                </button>
             </div>
         </div>
 
@@ -232,7 +240,7 @@
                     <span class="test-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14v15H5z"/><path d="m8.5 12 2 2 4.5-4.5"/></svg></span>
                     <span class="row-main">
                         <span class="mode-title">Пробный экзамен</span>
-                        <span class="mode-sub">20 случайных вопросов, до 2 ошибок</span>
+                        <span class="mode-sub" id="exam-mode-sub">20 случайных вопросов, до 2 ошибок</span>
                     </span>
                 </button>
                 <button id="start-all-mode" class="mode-btn">
@@ -260,6 +268,7 @@
                 <div id="question-text" class="q-text"></div>
                 <div id="multiple-hint" class="q-hint"></div>
                 <div id="options-container"></div>
+                <div id="ordering-container" class="hidden"></div>
             </div>
 
             <div class="btn-row">
@@ -543,7 +552,7 @@
             </a>
         </div>
 
-        <div class="version">Версия приложения: <span id="app-version">V129</span></div>
+        <div class="version">Версия приложения: <span id="app-version">V130</span></div>
     </section>
 </main>
 
@@ -759,6 +768,8 @@
 <script src="questions.js"></script>
 <script src="questions-fire.js"></script>
 <script src="questions-labor.js"></script>
+<script src="questions-prof.js"></script>
+<script src="ordering.js"></script>
 <script src="ranges.js?v=V125"></script>
 <script>
     // V123 могла сохранить новую страницу раньше скриптов. Пока нет сети,
