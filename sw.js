@@ -5,7 +5,7 @@
  * отдаётся сохранённая копия страницы.
  */
 
-const CACHE_NAME = 'ctai-base-v59';
+const CACHE_NAME = 'ctai-base-v60';
 const OFFLINE_PAGE = './index.html';
 const HALL_PAGE = './bshu1/index.html';
 const HALL_URL = new URL(HALL_PAGE, self.registration.scope).href;
