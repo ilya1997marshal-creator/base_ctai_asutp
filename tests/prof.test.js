@@ -46,3 +46,35 @@ test('вопрос №18 хранит подтверждённый пользо�
         'Опытная эксплуатация'
     ]);
 });
+
+const appContext = vm.createContext({navigator: {}, window: {addEventListener() {}}, console});
+for (const path of ['../questions.js', '../questions-fire.js', '../questions-labor.js', '../questions-prof.js', '../data.js', '../app.js']) {
+    vm.runInContext(fs.readFileSync(require.resolve(path), 'utf8'), appContext);
+}
+const run = code => vm.runInContext(code, appContext);
+
+test('движок отличает новый тест, его экзамен и точный порядок №18', () => {
+    assert.equal(run('getExamSize(profQuestions)'), 15);
+    assert.equal(run('getExamSize(allQuestions)'), 20);
+    assert.equal(run('getExamSize(fireSafetyQuestions)'), 20);
+    assert.equal(run('getExamSize(laborProtectionQuestions)'), 20);
+    assert.equal(run('getTestKey(profQuestions)'), 'prof');
+    assert.equal(run('getTestKey(allQuestions)'), 'pte');
+    assert.equal(run('getTestKey(fireSafetyQuestions)'), 'fire');
+    assert.equal(run('getTestKey(laborProtectionQuestions)'), 'labor');
+    assert.equal(run('isTestAnswerCorrect({ordering:true,correctOrder:[2,0,3,4,1]},[2,0,3,4,1])'), true);
+    assert.equal(run('isTestAnswerCorrect({ordering:true,correctOrder:[2,0,3,4,1]},[2,0,3,1,4])'), false);
+    assert.equal(run('isTestAnswerCorrect({options:["a","b","c","d"],correct:[0,2]},[2,0])'), true);
+    assert.equal(run('isTestAnswerCorrect({options:["a","b","c","d"],correct:[0,2]},[0])'), false);
+});
+
+test('новая карточка теста и подпись экзамена есть в разметке', () => {
+    const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+    for (const id of ['prof-test-btn', 'prof-progress-text', 'prof-progress-bar', 'exam-mode-sub']) {
+        assert.match(html, new RegExp(`id="${id}"`), id);
+    }
+    assert.match(html, /class="test-name">Профкомпетенции АСУ ТП</);
+    const bankPosition = html.indexOf('<script src="questions-prof.js"></script>');
+    const appPosition = html.indexOf('<script src="app.js"></script>');
+    assert.ok(bankPosition > 0 && bankPosition < appPosition, 'банк вопросов должен подключаться перед app.js');
+});

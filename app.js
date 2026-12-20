@@ -114,7 +114,7 @@ function getProgressPercent(testKey) {
 }
 
 function updateProgressBars() {
-    const tests = ['pte', 'fire', 'labor'];
+    const tests = ['pte', 'fire', 'labor', 'prof'];
     tests.forEach(key => {
         const bar = document.getElementById(`${key}-progress-bar`);
         const text = document.getElementById(`${key}-progress-text`);
@@ -1548,11 +1548,32 @@ function shuffleArray(arr) {
     return arr;
 }
 
+function getExamSize(questions) {
+    return typeof profQuestions !== 'undefined' && questions === profQuestions ? 15 : 20;
+}
+
+function getTestKey(questions) {
+    if (typeof profQuestions !== 'undefined' && questions === profQuestions) return 'prof';
+    if (typeof fireSafetyQuestions !== 'undefined' && questions === fireSafetyQuestions) return 'fire';
+    if (typeof laborProtectionQuestions !== 'undefined' && questions === laborProtectionQuestions) return 'labor';
+    return 'pte';
+}
+
+function isTestAnswerCorrect(question, selected) {
+    const picks = Array.isArray(selected) ? selected : [];
+    if (question.ordering) return arraysEqual(picks, question.correctOrder);
+    return arraysEqual(
+        [...picks].sort((a, b) => a - b),
+        [...question.correct].sort((a, b) => a - b)
+    );
+}
+
 function showModeSelector() {
     document.getElementById('test-list-screen').classList.add('hidden');
     document.getElementById('test-mode-selector').classList.remove('hidden');
     document.getElementById('test-runner').classList.add('hidden');
     document.getElementById('test-results').classList.add('hidden');
+    document.getElementById('exam-mode-sub').textContent = `${getExamSize(selectedTestQuestions)} случайных вопросов, до 2 ошибок`;
 }
 
 function backToTestList() {
@@ -1566,11 +1587,12 @@ function backToTestList() {
 function startExamMode() {
     testMode = 'exam';
     const shuffled = shuffleArray([...selectedTestQuestions]);
-    currentQuestions = shuffled.slice(0, 20);
+    currentQuestions = shuffled.slice(0, getExamSize(selectedTestQuestions));
     lastExamQuestions = [...currentQuestions];
     userAnswers = {};
     currentIndex = 0;
     testFinished = false;
+    answerRevealed = false;
     showTestRunner();
     renderQuestion();
 }
@@ -1581,6 +1603,7 @@ function startAllMode() {
     userAnswers = {};
     currentIndex = 0;
     testFinished = false;
+    answerRevealed = false;
     showTestRunner();
     renderQuestion();
 }
@@ -1759,15 +1782,11 @@ function finishTest() {
         const mistakes = [];
         currentQuestions.forEach(q => {
             const selected = userAnswers[q.id] || [];
-            const isCorrect = arraysEqual(selected.sort(), q.correct.sort());
-            if (isCorrect) correctCount++;
+            if (isTestAnswerCorrect(q, selected)) correctCount++;
             else mistakes.push(q.id);
         });
         const total = currentQuestions.length;
-        
-        let testKey = 'pte';
-        if (selectedTestQuestions === fireSafetyQuestions) testKey = 'fire';
-        else if (selectedTestQuestions === laborProtectionQuestions) testKey = 'labor';
+        const testKey = getTestKey(selectedTestQuestions);
         
         saveTestResult(testKey, testMode, correctCount, total);
         
@@ -2402,6 +2421,14 @@ window.onload = () => {
             return;
         }
         selectedTestQuestions = laborProtectionQuestions;
+        showModeSelector();
+    });
+    document.getElementById('prof-test-btn').addEventListener('click', () => {
+        if (!currentUser || currentUser === 'Ученик') {
+            openUserSelection();
+            return;
+        }
+        selectedTestQuestions = profQuestions;
         showModeSelector();
     });
     document.getElementById('back-to-test-list').addEventListener('click', backToTestList);
