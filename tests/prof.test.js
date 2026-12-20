@@ -30,6 +30,7 @@ test('вопрос №18 хранит подтверждённый пользо�
     assert.equal(q.ordering, true);
     assert.equal(q.multiple, undefined);
     assert.equal(q.correct, undefined);
+    assert.equal(q.text, 'Какова последовательность проведения испытаний в процессе приемки в эксплуатацию АСУТП?');
     assert.deepEqual(q.options, [
         'Приемочные испытания',
         'Опытная эксплуатация',
