@@ -2650,6 +2650,39 @@ select.input {
     font-weight: 500;
 }
 
+/* ---------- ЭБ 1 · расположение АРМ ---------- */
+.bshu1-link .row-icon { color: var(--acc); background: var(--acc-soft); }
+.bshu1-link .row-title { white-space: normal; }
+.bshu1-link:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.bshu1-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border: 0;
+    margin: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+}
+.bshu1-dialog::backdrop { background: var(--bg); }
+.bshu1-dialog iframe { display: block; width: 100%; height: 100%; border: 0; }
+.bshu1-loading {
+    display: grid;
+    position: absolute;
+    inset: 0;
+    place-content: center;
+    gap: 16px;
+    background: var(--bg);
+    text-align: center;
+}
+.bshu1-loading button { width: auto; padding: 8px 14px; color: var(--acc); }
+
 /* ---------- ЭБ 1 · проектные диапазоны ---------- */
 #block-modal:not(.kks-open) .block-back { display: none; }
 .ranges-link:not(:last-child) { margin-bottom: 8px; }

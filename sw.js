@@ -5,8 +5,10 @@
  * отдаётся сохранённая копия страницы.
  */
 
-const CACHE_NAME = 'ctai-base-v54';
+const CACHE_NAME = 'ctai-base-v56';
 const OFFLINE_PAGE = './index.html';
+const HALL_PAGE = './bshu1/index.html';
+const HALL_URL = new URL(HALL_PAGE, self.registration.scope).href;
 
 const CORE = [
   './',
@@ -14,6 +16,15 @@ const CORE = [
   './styles.css',
   './app.js',
   './ranges.js?v=V125',
+  HALL_PAGE,
+  './bshu1/hall.css',
+  './bshu1/fonts.css',
+  './bshu1/stations.mjs',
+  './bshu1/plan.js',
+  './bshu1/room.js',
+  './bshu1/viewer.js',
+  './bshu1/three.js',
+  './bshu1/licenses.txt',
   './diagnostics-data.js',
   './diagnostics.js',
   './dock.js',
@@ -65,8 +76,9 @@ self.addEventListener('fetch', event => {
   // Справочник проверяется и хранится в IndexedDB. Не отдаём его старую копию из кэша PWA.
   if (req.cache === 'no-store' && url.pathname === new URL('./directories/eb1.json', self.registration.scope).pathname) return;
 
-  // переходы по адресу: сначала сеть, иначе сохранённая страница
-  if (req.mode === 'navigate') {
+  // Встроенную страницу зала открываем из того же кэша, что и её модули.
+  // Для остальных переходов сначала проверяем сеть.
+  if (req.mode === 'navigate' && req.url !== HALL_URL) {
     event.respondWith((async () => {
       const base = self.registration.scope;
       const appPage = url.pathname === new URL(base).pathname ||

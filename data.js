@@ -2,7 +2,8 @@ const blockData = {
     "block_1": {
         title: "Энергоблок 1",
         items: [
-            { type: "ranges", title: "Диапазоны", desc: "Поиск уставок по KKS" }
+            { type: "ranges", title: "Диапазоны", desc: "Поиск уставок по KKS" },
+            { type: "bshu1", title: "Расположение АРМ", desc: "БЩУ-1 · Интерактивная 3D-схема" }
         ]
     },
     "block_2": { title: "Блок 2", items: [] },
